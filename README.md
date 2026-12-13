@@ -71,16 +71,18 @@ To patch with Twitter/X version 11.88 to 12.4, you must include patches from ano
 ## ⚙️ Patch Details
 
 <!-- PATCHES_START -->
-> **[v3.12.0](https://github.com/crimera/piko/releases/tag/v3.12.0)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;203 patches total
+> **[v3.13.0](https://github.com/awaqian/piko/releases/tag/v3.13.0)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;209 patches total
 <details>
-<summary>📦 NewX&nbsp;&nbsp;•&nbsp;&nbsp;54 patches</summary>
+<summary>📦 NewX&nbsp;&nbsp;•&nbsp;&nbsp;60 patches</summary>
 <br>
-
-**🎯 Supported versions:** Any X version (no version restriction; individual patches may still fail on versions whose bytecode they do not match)
 
 | 💊&nbsp;Patch | 📜&nbsp;Description | ⚙️&nbsp;Options |
 |----------|----------------|-----------|
+| [Ambient mode](#ambient-mode) | Soft glow around the video in the X video viewer, using the video's own colours (like Glass Player). Works on its own, without the swipe patch. |  |
+| [Bypass country withheld restrictions](#bypass-country-withheld-restrictions) | Routes X API traffic through an optional in-app SOCKS5/HTTP proxy without a system VPN, falls back to a relay API for withheld TweetTombstone notices, and clears client-side withheld_in_countries metadata. | • Serverless API relay URL (no VPN)<br>• In-app proxy type<br>• Proxy host<br>• Proxy port<br>• Proxy username (optional)<br>• Proxy password (optional)<br>• Proxy X API domains only<br>• Fallback relay for withheld tweets<br>• Fallback API base URL |
 | [Disable Play Store updates](#disable-play-store-updates) | Prevents the patched app from being listed in Play Store updates by setting the version code to the maximum allowed. This also allows downgrading an existing app install to an older app version. |  |
+| [Follow device rotation](#follow-device-rotation) | Fullscreen landscape follows how the phone is held: with the right side of the phone down the video enters reverse landscape, and flipping the phone 180 degrees in fullscreen flips the video with it, both ways. Works together with "Swipe to fullscreen". |  |
+| [Keep audio playing](#keep-audio-playing) | X videos no longer take audio focus from other apps and no longer stop when another app plays audio, so X can play together with music, other players or MixedAudio. |  |
 | [NewX: Browse tweet object](#newx-browse-tweet-object) | Adds a debug option to browse the tweet object in NewX post menus. |  |
 | [NewX: Client-side bookmark folders](#newx-client-side-bookmark-folders) | Organize posts into local bookmark folders by long-pressing the bookmark icon, without X Premium. |  |
 | [NewX: Clone](#newx-clone) | Changes the package name and the app name. This allows you to install the patched X alongside the original X or other patched X. | • Package name<br>• App name |
@@ -134,6 +136,8 @@ To patch with Twitter/X version 11.88 to 12.4, you must include patches from ano
 | [NewX: Translator](#newx-translator) | Adds a Translate post-menu option and optional inline translation with free or custom translators (Google, FxTwitter, OpenAI-compatible, DeepL, LibreTranslate). |  |
 | [NewX: Unlock color customization](#newx-unlock-color-customization) | Unlocks the built-in app color selector for non-Premium users. |  |
 | [NewX: Unlock downloads](#newx-unlock-downloads) | Unlocks media downloads and offline video saving in NewX. |  |
+| [Swipe Patches settings](#swipe-patches-settings) | Adds a "Swipe Patches" section to Piko's settings (Piko NewX) with a switch for each Swipe Patches feature: swipe to fullscreen, haptic feedback, ambient mode, follow device rotation and keep audio playing. Needs the Piko NewX settings patch in the same build. |  |
+| [Swipe to fullscreen](#swipe-to-fullscreen) | In the video viewer, swipe up to enter fullscreen landscape and swipe down to return to portrait. |  |
 
 </details>
 

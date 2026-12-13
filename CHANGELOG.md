@@ -1,3 +1,13 @@
+## [3.13.0](https://github.com/awaqian/piko/compare/v3.12.0...v3.13.0) (2026-12-13)
+
+### ✨ New Features
+
+* **Twitter:** Add X Swipe patches to NewX ([b5f141b](https://github.com/awaqian/piko/commit/b5f141b8cd507654ddb529a263598f6dbb65988c))
+
+### 🚀 Updated App Support
+
+* **Twitter:** Support all X versions in NewX patches ([c553f6d](https://github.com/awaqian/piko/commit/c553f6d6e558ae19b5742f151d789398ee133968))
+
 ## [3.12.0](https://github.com/crimera/piko/compare/v3.11.1...v3.12.0) (2026-12-06)
 
 ### 🐛 Bug Fixes

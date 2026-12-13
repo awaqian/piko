@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "3.12.0",
+  "version": "3.13.0",
   "patches": [
     {
       "name": "Add ability to copy media link",
@@ -51,6 +51,33 @@
               },
               "isExperimental": false,
               "minSdk": 28,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Ambient mode",
+      "description": "Soft glow around the video in the X video viewer, using the video's own colours (like Glass Player). Works on its own, without the swipe patch.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": null,
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -138,6 +165,119 @@
         }
       ],
       "options": []
+    },
+    {
+      "name": "Bypass country withheld restrictions",
+      "description": "Routes X API traffic through an optional in-app SOCKS5/HTTP proxy without a system VPN, falls back to a relay API for withheld TweetTombstone notices, and clears client-side withheld_in_countries metadata.",
+      "default": false,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": null,
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": [
+        {
+          "key": "apiRelayUrl",
+          "title": "Serverless API relay URL (no VPN)",
+          "description": "HTTPS relay URL (e.g. AWS Lambda Function URL / Deno Deploy) to route api.x.com without any VPN or proxy. Leave empty to disable.",
+          "required": false,
+          "type": "java.lang.String (Kotlin reflection is not available)",
+          "default": "",
+          "values": null
+        },
+        {
+          "key": "proxyType",
+          "title": "In-app proxy type",
+          "description": "Routes X API requests through an in-app proxy without toggling a system VPN.",
+          "required": false,
+          "type": "java.lang.String (Kotlin reflection is not available)",
+          "default": "NONE",
+          "values": {
+            "Disabled (use fallback relay only)": "NONE",
+            "SOCKS5 proxy": "SOCKS",
+            "HTTP CONNECT proxy": "HTTP"
+          }
+        },
+        {
+          "key": "proxyHost",
+          "title": "Proxy host",
+          "description": "Hostname or IP of your SOCKS5/HTTP proxy (e.g. 127.0.0.1 or proxy.example.com).",
+          "required": false,
+          "type": "java.lang.String (Kotlin reflection is not available)",
+          "default": "",
+          "values": null
+        },
+        {
+          "key": "proxyPort",
+          "title": "Proxy port",
+          "description": "Port of your SOCKS5/HTTP proxy.",
+          "required": false,
+          "type": "int (Kotlin reflection is not available)",
+          "default": 1080,
+          "values": null
+        },
+        {
+          "key": "proxyUsername",
+          "title": "Proxy username (optional)",
+          "description": "Username if your proxy requires authentication.",
+          "required": false,
+          "type": "java.lang.String (Kotlin reflection is not available)",
+          "default": "",
+          "values": null
+        },
+        {
+          "key": "proxyPassword",
+          "title": "Proxy password (optional)",
+          "description": "Password if your proxy requires authentication.",
+          "required": false,
+          "type": "java.lang.String (Kotlin reflection is not available)",
+          "default": "",
+          "values": null
+        },
+        {
+          "key": "proxyApiOnly",
+          "title": "Proxy X API domains only",
+          "description": "When enabled, only api.x.com / x.com traffic uses the proxy; media (twimg.com) loads directly.",
+          "required": false,
+          "type": "boolean (Kotlin reflection is not available)",
+          "default": true,
+          "values": null
+        },
+        {
+          "key": "tombstoneFallback",
+          "title": "Fallback relay for withheld tweets",
+          "description": "When X returns a withheld TweetTombstone without a proxy, fetch the post text via a fallback API.",
+          "required": false,
+          "type": "boolean (Kotlin reflection is not available)",
+          "default": true,
+          "values": null
+        },
+        {
+          "key": "fallbackApiBaseUrl",
+          "title": "Fallback API base URL",
+          "description": "FxTwitter-compatible endpoint used when a tweet is withheld in your region.",
+          "required": false,
+          "type": "java.lang.String (Kotlin reflection is not available)",
+          "default": "https://api.fxtwitter.com",
+          "values": null
+        }
+      ]
     },
     {
       "name": "Change app icon",
@@ -1058,28 +1198,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -1953,6 +2072,33 @@
               },
               "isExperimental": false,
               "minSdk": 28,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Follow device rotation",
+      "description": "Fullscreen landscape follows how the phone is held: with the right side of the phone down the video enters reverse landscape, and flipping the phone 180 degrees in fullscreen flips the video with it, both ways. Works together with \"Swipe to fullscreen\".",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": null,
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -3020,6 +3166,33 @@
       "options": []
     },
     {
+      "name": "Keep audio playing",
+      "description": "X videos no longer take audio focus from other apps and no longer stop when another app plays audio, so X can play together with music, other players or MixedAudio.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": null,
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
       "name": "Legacy share links",
       "description": "Brings back username on post share links. Works post 11.4x.xx",
       "default": true,
@@ -3400,28 +3573,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -3448,28 +3600,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -3496,28 +3627,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -3563,28 +3673,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -3611,28 +3700,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -3659,28 +3727,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -3707,28 +3754,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -3755,28 +3781,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -3803,28 +3808,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -3851,28 +3835,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -3899,28 +3862,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -3947,28 +3889,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -3995,28 +3916,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -4043,28 +3943,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -4091,28 +3970,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -4139,28 +3997,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -4187,28 +4024,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -4235,28 +4051,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -4283,28 +4078,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -4331,28 +4105,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -4379,28 +4132,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -4427,28 +4159,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -4475,28 +4186,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -4523,28 +4213,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -4571,28 +4240,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -4619,28 +4267,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -4667,28 +4294,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -4715,28 +4321,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -4763,28 +4348,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -4811,28 +4375,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -4859,28 +4402,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -4907,28 +4429,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -4955,28 +4456,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -5003,28 +4483,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -5051,28 +4510,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -5099,28 +4537,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -5147,28 +4564,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -5195,28 +4591,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -5243,28 +4618,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -5291,28 +4645,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -5339,28 +4672,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -5387,28 +4699,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -5435,28 +4726,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -5483,28 +4753,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -5531,28 +4780,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -5579,28 +4807,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -5627,28 +4834,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -5675,28 +4861,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -5723,28 +4888,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -5771,28 +4915,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -5819,28 +4942,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -5867,28 +4969,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -5915,28 +4996,7 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "12.45.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.46.1-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.47.0-prod.01",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 29,
-              "description": null
-            },
-            {
-              "version": "12.48.1-prod.01",
+              "version": null,
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 29,
@@ -6681,6 +5741,60 @@
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 28,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Swipe Patches settings",
+      "description": "Adds a \"Swipe Patches\" section to Piko's settings (Piko NewX) with a switch for each Swipe Patches feature: swipe to fullscreen, haptic feedback, ambient mode, follow device rotation and keep audio playing. Needs the Piko NewX settings patch in the same build.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": null,
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Swipe to fullscreen",
+      "description": "In the video viewer, swipe up to enter fullscreen landscape and swipe down to return to portrait.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": null,
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
