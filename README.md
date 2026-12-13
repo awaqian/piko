@@ -71,9 +71,9 @@ To patch with Twitter/X version 11.88 to 12.4, you must include patches from ano
 ## ⚙️ Patch Details
 
 <!-- PATCHES_START -->
-> **[v3.13.0](https://github.com/awaqian/piko/releases/tag/v3.13.0)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;209 patches total
+> **[v3.14.0](https://github.com/awaqian/piko/releases/tag/v3.14.0)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;211 patches total
 <details>
-<summary>📦 NewX&nbsp;&nbsp;•&nbsp;&nbsp;60 patches</summary>
+<summary>📦 NewX&nbsp;&nbsp;•&nbsp;&nbsp;62 patches</summary>
 <br>
 
 | 💊&nbsp;Patch | 📜&nbsp;Description | ⚙️&nbsp;Options |
@@ -81,6 +81,7 @@ To patch with Twitter/X version 11.88 to 12.4, you must include patches from ano
 | [Ambient mode](#ambient-mode) | Soft glow around the video in the X video viewer, using the video's own colours (like Glass Player). Works on its own, without the swipe patch. |  |
 | [Bypass country withheld restrictions](#bypass-country-withheld-restrictions) | Routes X API traffic through an optional in-app SOCKS5/HTTP proxy without a system VPN, falls back to a relay API for withheld TweetTombstone notices, and clears client-side withheld_in_countries metadata. | • Serverless API relay URL (no VPN)<br>• In-app proxy type<br>• Proxy host<br>• Proxy port<br>• Proxy username (optional)<br>• Proxy password (optional)<br>• Proxy X API domains only<br>• Fallback relay for withheld tweets<br>• Fallback API base URL |
 | [Disable Play Store updates](#disable-play-store-updates) | Prevents the patched app from being listed in Play Store updates by setting the version code to the maximum allowed. This also allows downgrading an existing app install to an older app version. |  |
+| [Disconnect Google](#disconnect-google) | Cuts X off from Google Play services entirely: removes Firebase, FCM push, Play Integrity, fused location, ads ID and analytics components, and reports Play services as disabled. Push notifications will stop working. |  |
 | [Follow device rotation](#follow-device-rotation) | Fullscreen landscape follows how the phone is held: with the right side of the phone down the video enters reverse landscape, and flipping the phone 180 degrees in fullscreen flips the video with it, both ways. Works together with "Swipe to fullscreen". |  |
 | [Keep audio playing](#keep-audio-playing) | X videos no longer take audio focus from other apps and no longer stop when another app plays audio, so X can play together with music, other players or MixedAudio. |  |
 | [NewX: Browse tweet object](#newx-browse-tweet-object) | Adds a debug option to browse the tweet object in NewX post menus. |  |
@@ -138,6 +139,7 @@ To patch with Twitter/X version 11.88 to 12.4, you must include patches from ano
 | [NewX: Unlock downloads](#newx-unlock-downloads) | Unlocks media downloads and offline video saving in NewX. |  |
 | [Swipe Patches settings](#swipe-patches-settings) | Adds a "Swipe Patches" section to Piko's settings (Piko NewX) with a switch for each Swipe Patches feature: swipe to fullscreen, haptic feedback, ambient mode, follow device rotation and keep audio playing. Needs the Piko NewX settings patch in the same build. |  |
 | [Swipe to fullscreen](#swipe-to-fullscreen) | In the video viewer, swipe up to enter fullscreen landscape and swipe down to return to portrait. |  |
+| [Swiss profile](#swiss-profile) | Makes X see a Swiss device: SIM and network country ch, operator 22801 Swisscom, a +41 phone number, de-CH locale, Europe/Zurich timezone and Zurich GPS coordinates. Local signals only; the server still sees your IP, so combine with a Swiss/European relay or VPN. | • Swiss phone number |
 
 </details>
 

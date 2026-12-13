@@ -1,3 +1,10 @@
+## [3.14.0](https://github.com/awaqian/piko/compare/v3.13.0...v3.14.0) (2026-12-13)
+
+### ✨ New Features
+
+* **Twitter:** Add Disconnect Google patch to NewX ([33da0a0](https://github.com/awaqian/piko/commit/33da0a00c507d1a7f792be6c9a4edee57b17ffa2))
+* **Twitter:** Add Swiss profile patch to NewX ([3368938](https://github.com/awaqian/piko/commit/3368938db549add19367a3fb71afdf7c665c80e4))
+
 ## [3.13.0](https://github.com/awaqian/piko/compare/v3.12.0...v3.13.0) (2026-12-13)
 
 ### ✨ New Features
