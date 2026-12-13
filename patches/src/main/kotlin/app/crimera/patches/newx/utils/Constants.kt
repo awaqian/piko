@@ -11,11 +11,13 @@ internal object Constants {
             packageName = "com.twitter.android",
             apkFileType = ApkFileType.APKM,
             appIconColor = 0x000000,
+            // A target without a version applies to every X version, so NewX patches
+            // are not blocked by a version list. Individual patches may still fail on
+            // versions whose bytecode they do not match. The legacy Twitter patches
+            // stay pinned to 12.19.1-release.0 on purpose: their obfuscated names are
+            // hard-coded for that version.
             targets = listOf(
-                AppTarget(version = "12.45.1-prod.01", minSdk = 29),
-                AppTarget(version = "12.46.1-prod.01", minSdk = 29),
-                AppTarget(version = "12.47.0-prod.01", minSdk = 29),
-                AppTarget(version = "12.48.1-prod.01", minSdk = 29),
+                AppTarget(version = null, minSdk = 29),
             ),
         )
 

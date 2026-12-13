@@ -76,10 +76,7 @@ To patch with Twitter/X version 11.88 to 12.4, you must include patches from ano
 <summary>📦 NewX&nbsp;&nbsp;•&nbsp;&nbsp;54 patches</summary>
 <br>
 
-**🎯 Supported versions:**
-
-| 12.45.1-prod.01 | 12.46.1-prod.01 | 12.47.0-prod.01 | 12.48.1-prod.01 |
-| :---: | :---: | :---: | :---: |
+**🎯 Supported versions:** Any X version (no version restriction; individual patches may still fail on versions whose bytecode they do not match)
 
 | 💊&nbsp;Patch | 📜&nbsp;Description | ⚙️&nbsp;Options |
 |----------|----------------|-----------|
