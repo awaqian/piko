@@ -71,12 +71,10 @@ To patch with Twitter/X version 11.88 to 12.4, you must include patches from ano
 ## ⚙️ Patch Details
 
 <!-- PATCHES_START -->
-> **[v3.12.0](https://github.com/crimera/piko/releases/tag/v3.12.0)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;203 patches total
+> **[v1.0.0](https://github.com/awaqian/piko/releases/tag/v1.0.0)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;203 patches total
 <details>
 <summary>📦 NewX&nbsp;&nbsp;•&nbsp;&nbsp;54 patches</summary>
 <br>
-
-**🎯 Supported versions:** Any X version (no version restriction; individual patches may still fail on versions whose bytecode they do not match)
 
 | 💊&nbsp;Patch | 📜&nbsp;Description | ⚙️&nbsp;Options |
 |----------|----------------|-----------|
