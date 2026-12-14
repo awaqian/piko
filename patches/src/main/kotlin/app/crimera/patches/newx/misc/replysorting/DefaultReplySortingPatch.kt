@@ -602,9 +602,9 @@ internal fun resolveReplySortingSelectionSite(
             }.joinToString(", ") { (index, instruction) ->
                 val cast = instruction as? OneRegisterInstruction
                 val type = instruction.getReference<TypeReference>()?.type
-                val proven =
-                    cast != null &&
-                        method.provesParameterValue(index, cast.registerA, selectedParameterRegister)
+                val proven = cast?.let {
+                    method.provesParameterValue(index, it.registerA, selectedParameterRegister)
+                } ?: false
                 "#$index->$type v${cast?.registerA} provenFromParameter=$proven"
             }
         val storeDump =
@@ -623,7 +623,7 @@ internal fun resolveReplySortingSelectionSite(
                 "static=${AccessFlags.STATIC.isSet(method.accessFlags)} parameterType=$parameterType " +
                 "registers=${implementation.registerCount} selectedRegister=$selectedParameterRegister " +
                 "anchorIndex=$defaultUrtIndex sources=$sources " +
-                "checkCasts=[$castDump] stores=[$storeDump]",
+                "checkCasts=[$castDump] stores=[$storeDump]"
         )
     }
 
