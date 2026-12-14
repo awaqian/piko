@@ -48,7 +48,11 @@ private fun isKeptFirebaseEntry(tag: String, name: String): Boolean =
     (tag == "provider" && (name == "com.google.firebase.provider.FirebaseInitProvider" ||
         name == "com.x.android.firebase.XFirebaseInitProvider")) ||
         (tag == "service" && name == "com.google.firebase.components.ComponentDiscoveryService") ||
-        (tag == "meta-data" && name.startsWith("com.google.firebase.components:"))
+        (tag == "meta-data" && (name.startsWith("com.google.firebase.components:") ||
+            // GMS clients throw GooglePlayServicesMissingManifestValueException
+            // on a handler thread when this meta-data is absent, even though
+            // availability reports SERVICE_DISABLED.
+            name == "com.google.android.gms.version"))
 
 private val FIREBASE_DISABLED_META_DATA = mapOf(
     "firebase_data_collection_default_enabled" to "false",
