@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-14T06:52:13",
-  "description": "## [3.14.3](https://github.com/awaqian/piko/compare/v3.14.2...v3.14.3) (2026-12-14)\n\n### 🐛 Bug Fixes\n\n* **Twitter:** Compile reply sorting diagnostics ([f27fa62](https://github.com/awaqian/piko/commit/f27fa62aa81654850a7b4ad5b0e316ed72e5da1a))\n* **Twitter:** Keep Firebase init in Disconnect Google, add crash log patch ([d7c5e7e](https://github.com/awaqian/piko/commit/d7c5e7e2b12f965bdca299e8a8913ecd7849a7a4))\n* **Twitter:** resolve the NewX default reply sorting selection site for X 12.51 ([c4eda0d](https://github.com/awaqian/piko/commit/c4eda0d6d7000cf5107117cc6ac4c55926f8f14e))\n* **Twitter:** resolve the NewX default reply sorting selection site for X 12.51 ([dd4ecd0](https://github.com/awaqian/piko/commit/dd4ecd01cad5ed272ee264d73b50213d3775fc1a))",
-  "download_url": "https://github.com/awaqian/piko/releases/download/v3.14.3/patches-3.14.3.mpp",
-  "signature_download_url": "https://github.com/awaqian/piko/releases/download/v3.14.3/patches-3.14.3.mpp.asc",
-  "version": "3.14.3"
+  "created_at": "2026-12-14T07:08:34",
+  "description": "## [3.14.4](https://github.com/awaqian/piko/compare/v3.14.3...v3.14.4) (2026-12-14)\n\n### 🐛 Bug Fixes\n\n* **Twitter:** resolve the NewX default reply sorting selection site for X 12.51 ([502609c](https://github.com/awaqian/piko/commit/502609c69c97393d77fc67dc825350cbe30fe419))",
+  "download_url": "https://github.com/awaqian/piko/releases/download/v3.14.4/patches-3.14.4.mpp",
+  "signature_download_url": "https://github.com/awaqian/piko/releases/download/v3.14.4/patches-3.14.4.mpp.asc",
+  "version": "3.14.4"
 }

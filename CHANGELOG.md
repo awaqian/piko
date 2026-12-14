@@ -1,3 +1,9 @@
+## [3.14.4](https://github.com/awaqian/piko/compare/v3.14.3...v3.14.4) (2026-12-14)
+
+### 🐛 Bug Fixes
+
+* **Twitter:** resolve the NewX default reply sorting selection site for X 12.51 ([502609c](https://github.com/awaqian/piko/commit/502609c69c97393d77fc67dc825350cbe30fe419))
+
 ## [3.14.3](https://github.com/awaqian/piko/compare/v3.14.2...v3.14.3) (2026-12-14)
 
 ### 🐛 Bug Fixes
