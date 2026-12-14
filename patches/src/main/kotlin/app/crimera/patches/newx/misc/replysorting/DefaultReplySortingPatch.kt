@@ -568,10 +568,30 @@ internal fun resolveReplySortingSelectionSite(
         }
     }
 
-    // 12.51 no longer keeps the chosen mode in a field of the handler: the selection value is
-    // handed straight to a callee, so accept the single call that provably receives it and
-    // remember the value immediately before that call. Only used when no store site resolves.
-    val invokeSites = sources.flatMap { (castIndex, sourceRegister) ->
+    // 12.51 no longer keeps the chosen mode in a field of the handler: on that build `W(...)`
+    // hands the selection straight to two callees, `StateFlow`-style update `e3;->l(Object,
+    // Object)Z` and the post-detail repository setter `d0;->a(Lcom/x/models/gf;)V`. Only the
+    // second receives it through a parameter typed as the ranking enum itself, which is what
+    // separates the persisted selection from the flow update, so that shape wins; the untyped
+    // object-parameter scan stays as the fallback for builds without an enum-typed callee.
+    val typedInvokeSites = sources.flatMap { (castIndex, sourceRegister) ->
+        instructions.withIndex().mapNotNull { (index, instruction) ->
+            if (castIndex != null && index <= castIndex) return@mapNotNull null
+            val reference = instruction.getReference<MethodReference>() ?: return@mapNotNull null
+            val parameterIndex = reference.parameterTypes.indexOfFirst { it.toString() == enumClass }
+            if (parameterIndex < 0) return@mapNotNull null
+            val register = instruction.argumentRegister(reference, parameterIndex)
+                ?: return@mapNotNull null
+            val carriesSelection = if (castIndex == null) {
+                method.provesParameterValue(index, register, sourceRegister)
+            } else {
+                method.provesValueFromInstruction(castIndex, sourceRegister, index, register)
+            }
+            ReplySortingSelectionSite(castIndex, index, register).takeIf { carriesSelection }
+        }
+    }
+
+    val looseInvokeSites = sources.flatMap { (castIndex, sourceRegister) ->
         instructions.withIndex().mapNotNull { (index, instruction) ->
             if (castIndex != null && index <= castIndex) return@mapNotNull null
             val reference = instruction.getReference<MethodReference>() ?: return@mapNotNull null
@@ -590,8 +610,11 @@ internal fun resolveReplySortingSelectionSite(
         }
     }
 
-    val sites = storeSites.ifEmpty { invokeSites }
-    println("NewX reply sorting selection sites: storeSites=$storeSites invokeSites=$invokeSites")
+    val sites = storeSites.ifEmpty { typedInvokeSites }.ifEmpty { looseInvokeSites }
+    println(
+        "NewX reply sorting selection sites: storeSites=$storeSites " +
+            "typedInvokeSites=$typedInvokeSites looseInvokeSites=$looseInvokeSites",
+    )
 
     if (sites.isEmpty()) {
         // Release-specific selection shapes: dump every cast and store candidate so the
@@ -602,9 +625,9 @@ internal fun resolveReplySortingSelectionSite(
             }.joinToString(", ") { (index, instruction) ->
                 val cast = instruction as? OneRegisterInstruction
                 val type = instruction.getReference<TypeReference>()?.type
-                val proven = cast?.let {
-                    method.provesParameterValue(index, it.registerA, selectedParameterRegister)
-                } ?: false
+                val proven =
+                    cast != null &&
+                        method.provesParameterValue(index, cast.registerA, selectedParameterRegister)
                 "#$index->$type v${cast?.registerA} provenFromParameter=$proven"
             }
         val storeDump =
@@ -623,7 +646,7 @@ internal fun resolveReplySortingSelectionSite(
                 "static=${AccessFlags.STATIC.isSet(method.accessFlags)} parameterType=$parameterType " +
                 "registers=${implementation.registerCount} selectedRegister=$selectedParameterRegister " +
                 "anchorIndex=$defaultUrtIndex sources=$sources " +
-                "checkCasts=[$castDump] stores=[$storeDump]"
+                "checkCasts=[$castDump] stores=[$storeDump]",
         )
     }
 
