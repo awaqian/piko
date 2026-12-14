@@ -502,6 +502,19 @@ internal fun resolveReplySortingSelectionSite(
     }
 
     val instructions = implementation.instructions.toList()
+    println(
+        "NewX reply sorting selection code: $method " +
+            instructions.withIndex().joinToString(" | ") { (index, instruction) ->
+                val reference =
+                    instruction.getReference<MethodReference>()?.toString()
+                        ?: instruction.getReference<FieldReference>()?.toString()
+                        ?: instruction.getReference<TypeReference>()?.toString()
+                        ?: instruction.getReference<StringReference>()?.string
+                "#$index ${instruction.opcode.name}" +
+                    (reference?.let { " $it" } ?: "") +
+                    " regs=" + instruction.registersUsed.joinToString(",")
+            },
+    )
     val anchorInstruction = instructions.getOrNull(defaultUrtIndex)
     if (anchorInstruction?.getReference<StringReference>()?.string != "defaultUrtTimelineComponent") {
         throw PatchException(
@@ -525,13 +538,22 @@ internal fun resolveReplySortingSelectionSite(
 
     val successors = method.normalControlFlowSuccessors()
         ?: throw PatchException("Reply sorting selection handler has unsupported control flow: $method")
-    val sites = sources.flatMap { (castIndex, sourceRegister) ->
+    val storeSites = sources.flatMap { (castIndex, sourceRegister) ->
         instructions.withIndex().mapNotNull { (storeIndex, instruction) ->
             if (storeIndex >= defaultUrtIndex || castIndex != null && storeIndex <= castIndex) {
                 return@mapNotNull null
             }
-            if (instruction.opcode != Opcode.IPUT_OBJECT) return@mapNotNull null
-            val store = instruction as? TwoRegisterInstruction ?: return@mapNotNull null
+            // Older builds keep the selected mode in an instance field; a build can also hold it
+            // in a static one, so both put shapes are accepted and the value register is read per
+            // shape. 12.51 stores nothing here at all (see [invokeSites]).
+            val valueRegister =
+                if (instruction.opcode == Opcode.IPUT_OBJECT) {
+                    (instruction as? TwoRegisterInstruction)?.registerA
+                } else if (instruction.opcode == Opcode.SPUT_OBJECT) {
+                    (instruction as? OneRegisterInstruction)?.registerA
+                } else {
+                    null
+                } ?: return@mapNotNull null
             val fieldType = instruction.getReference<FieldReference>()?.type
             if (fieldType != OBJECT_DESCRIPTOR && fieldType != enumClass) return@mapNotNull null
             // A store in an unrelated returning arm cannot feed the boundary, so it is not a selection.
@@ -539,13 +561,38 @@ internal fun resolveReplySortingSelectionSite(
                 return@mapNotNull null
             }
             val storesSelection = if (castIndex == null) {
-                method.provesParameterValue(storeIndex, store.registerA, sourceRegister)
+                method.provesParameterValue(storeIndex, valueRegister, sourceRegister)
             } else {
-                method.provesValueFromInstruction(castIndex, sourceRegister, storeIndex, store.registerA)
+                method.provesValueFromInstruction(castIndex, sourceRegister, storeIndex, valueRegister)
             }
-            ReplySortingSelectionSite(castIndex, storeIndex, store.registerA).takeIf { storesSelection }
+            ReplySortingSelectionSite(castIndex, storeIndex, valueRegister).takeIf { storesSelection }
         }
     }
+
+    // 12.51 no longer keeps the chosen mode in a field of the handler: the selection value is
+    // handed straight to a callee, so accept the single call that provably receives it and
+    // remember the value immediately before that call. Only used when no store site resolves.
+    val invokeSites = sources.flatMap { (castIndex, sourceRegister) ->
+        instructions.withIndex().mapNotNull { (index, instruction) ->
+            if (castIndex != null && index <= castIndex) return@mapNotNull null
+            val reference = instruction.getReference<MethodReference>() ?: return@mapNotNull null
+            reference.parameterTypes.indices.mapNotNull { parameterIndex ->
+                val register = instruction.argumentRegister(reference, parameterIndex)
+                    ?: return@mapNotNull null
+                val carriesSelection = if (castIndex == null) {
+                    method.provesParameterValue(index, register, sourceRegister)
+                } else {
+                    method.provesValueFromInstruction(castIndex, sourceRegister, index, register)
+                }
+                register.takeIf { carriesSelection }
+            }.firstOrNull()?.let { register ->
+                ReplySortingSelectionSite(castIndex, index, register)
+            }
+        }
+    }
+
+    val sites = storeSites.ifEmpty { invokeSites }
+    println("NewX reply sorting selection sites: storeSites=$storeSites invokeSites=$invokeSites")
 
     if (sites.isEmpty()) {
         // Release-specific selection shapes: dump every cast and store candidate so the
@@ -577,7 +624,7 @@ internal fun resolveReplySortingSelectionSite(
                 "static=${AccessFlags.STATIC.isSet(method.accessFlags)} parameterType=$parameterType " +
                 "registers=${implementation.registerCount} selectedRegister=$selectedParameterRegister " +
                 "anchorIndex=$defaultUrtIndex sources=$sources " +
-                "checkCasts=[$castDump] stores=[$storeDump]",
+                "checkCasts=[$castDump] stores=[$storeDump]" +
         )
     }
 
