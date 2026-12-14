@@ -187,7 +187,9 @@ private fun resolvePostDetailSlotActivationCallIndex(
     val instructions =
         method.implementation?.instructions?.toList()
             ?: throw PatchException("Method has no implementation: ${method.definingClass}->${method.name}")
-    val expectedParams = listOf(FUNCTION1_DESCRIPTOR, FUNCTION2_DESCRIPTOR)
+    // Decompose's SlotNavigation activation takes a Function1 and a Function2; 12.51
+    // swaps their order to (Function2, Function1), so match the pair in either order.
+    val expectedParams = setOf(FUNCTION1_DESCRIPTOR, FUNCTION2_DESCRIPTOR)
     val candidates = mutableListOf<Int>()
 
     for (igetIndex in instructions.indices) {
@@ -209,7 +211,12 @@ private fun resolvePostDetailSlotActivationCallIndex(
             val method = (call as? ReferenceInstruction)?.reference as? MethodReference ?: continue
             if (method.definingClass != slotNavField.type) continue
             if (method.returnType != "V") continue
-            if (method.parameterTypes.map { it.toString() } != expectedParams) continue
+            val parameterTypes = method.parameterTypes.map { it.toString() }
+            if (parameterTypes.size != expectedParams.size ||
+                parameterTypes.toSet() != expectedParams
+            ) {
+                continue
+            }
 
             val receiverReg =
                 when (call) {

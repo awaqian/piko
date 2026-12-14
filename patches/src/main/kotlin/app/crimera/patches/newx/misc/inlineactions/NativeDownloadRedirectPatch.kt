@@ -12,7 +12,7 @@ import app.crimera.patches.newx.models.ModelFieldAccessor
 import app.crimera.patches.newx.models.readModelAccessor
 import app.crimera.patches.newx.models.resolvedNewXTimelineModels
 import app.crimera.patches.newx.models.resolveFieldAccessor
-import app.crimera.patches.newx.premium.NewXVideoTabDownloadHandlerFingerprint
+import app.crimera.patches.newx.premium.resolveNewXVideoTabDownloadHandler
 import app.crimera.patches.newx.settings.Categories
 import app.crimera.patches.newx.settings.Groups
 import app.crimera.patches.settings.group
@@ -58,6 +58,10 @@ import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 private const val EXTENSION = "Lapp/morphe/extension/newx/misc/NativeDownloadRouter;"
 private const val NATIVE_DOWNLOAD_ROUTE =
     "$EXTENSION->route(Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;)Z"
+private const val NATIVE_DOWNLOAD_CAPTURE =
+    "$EXTENSION->captureVideoTabPost(Ljava/lang/Object;)V"
+private const val NATIVE_DOWNLOAD_CAPTURED_ROUTE =
+    "$EXTENSION->routeCaptured(Ljava/lang/String;Ljava/lang/String;)Z"
 private const val REDIRECT_SETTING = "newx.content.inline_download.redirect_native"
 private const val STRING_DESCRIPTOR = "Ljava/lang/String;"
 private const val OBJECT_DESCRIPTOR = "Ljava/lang/Object;"
@@ -98,13 +102,12 @@ private data class ResolvedNewXNativeDownloader(
 
 private sealed interface NativePostSource {
     val thisRegister: Int
-    val field: FieldReference
 }
 
 /** The post timeline item is read directly from a field on the downloader. */
 private data class DirectPostSource(
     override val thisRegister: Int,
-    override val field: FieldReference,
+    val field: FieldReference,
 ) : NativePostSource
 
 /** The handler's `this` holds a video-tab state object whose field is the timeline item. */
@@ -112,8 +115,18 @@ private data class HandlerPostSource(
     override val thisRegister: Int,
     val containerField: FieldReference,
     val accessor: ModelFieldAccessor,
+) : NativePostSource
+
+/**
+ * 12.51 split handler: the post is a handler parameter, but its register is reused for the
+ * resolved URL before the watermarked dispatch, so it cannot be read at the dispatch. A
+ * capture hook at handler entry stashes it in the extension (same thread, same call) and
+ * the dispatch hooks route with the captured post.
+ */
+private data class CapturedPostSource(
+    val captureRegister: Int,
 ) : NativePostSource {
-    override val field: FieldReference get() = accessor.field
+    override val thisRegister: Int get() = captureRegister
 }
 
 internal data class ResolvedVideoTabPostTuple(
@@ -129,6 +142,8 @@ private data class NativeDownloadHook(
     val mimeRegister: Int,
     /** Suspend downloader methods return `Unit` objects; video-tab handlers return void. */
     val returnsObject: Boolean,
+    /** Entry hook that only stashes a [CapturedPostSource] post; url/mime registers are unused. */
+    val isCapture: Boolean = false,
 )
 
 @Suppress("unused")
@@ -367,11 +382,7 @@ private fun resolveVideoTabHooks(
     downloader: ResolvedNewXNativeDownloader,
     postDescriptor: String,
 ): List<NativeDownloadHook> {
-    val method =
-        requireExactlyOne(
-            "NewX video-tab download handler",
-            NewXVideoTabDownloadHandlerFingerprint.scopedMatchAll(),
-        ).method
+    val method = resolveNewXVideoTabDownloadHandler().method
     return buildList {
         val nativeDispatch =
             requireExactlyOne(
@@ -410,6 +421,21 @@ private fun resolveVideoTabHooks(
                 watermarkedDispatchIndex = watermarkedIndex,
                 nativeDispatchIndex = nativeDispatch.first,
             )
+        if (post is CapturedPostSource) {
+            // Installed last among this method's hooks (descending insertion index), so the
+            // dispatch indexes above stay valid.
+            add(
+                NativeDownloadHook(
+                    method = method,
+                    insertionIndex = 0,
+                    post = post,
+                    urlRegister = post.captureRegister,
+                    mimeRegister = post.captureRegister,
+                    returnsObject = false,
+                    isCapture = true,
+                ),
+            )
+        }
         add(
             NativeDownloadHook(
                 method = method,
@@ -461,8 +487,10 @@ private fun downloadBranchStart(
 }
 
 /**
- * Resolves the post source for both video-tab dispatches. The receiver must still be the handler
- * at each dispatch, because the injected hook re-reads the wrapper from it at that point.
+ * Resolves the post source for both video-tab dispatches. In the combined handler the
+ * receiver must still be the handler at each dispatch, because the injected hook re-reads
+ * the wrapper from it at that point. In the 12.51 split handler the post is a parameter
+ * captured at entry instead (see [CapturedPostSource]).
  */
 private fun resolveVideoTabPost(
     method: MutableMethod,
@@ -471,7 +499,9 @@ private fun resolveVideoTabPost(
     watermarkedDispatch: MethodReference,
     watermarkedDispatchIndex: Int,
     nativeDispatchIndex: Int,
-): HandlerPostSource {
+): NativePostSource {
+    resolveParameterPostSource(method, watermarkedDispatch, watermarkedDispatchIndex)
+        ?.let { return it }
     val handlerClass = mutableClassDefBy(method.definingClass)
     val tuple = resolveVideoTabPostTuple(
         method = method,
@@ -494,6 +524,72 @@ private fun resolveVideoTabPost(
         }
     }
     return HandlerPostSource(method.p0Register, tuple.containerField, postAccessor)
+}
+
+/**
+ * 12.51 split handler post proof: the watermarked metadata builder is a static call whose
+ * second argument is the canonical post, and that argument is proven to still hold a
+ * handler parameter of the same type at the call, with the builder result proven to reach
+ * the watermarked dispatch payload. In 12.51.0-prod.01 this is
+ * `lc.f(download, post: Lcom/x/models/r1;, video)` inside
+ * `Lcom/x/video/tab/r0;->h(Lcom/x/models/media/t3;Lcom/x/models/r1;)V`.
+ * Returns null for the combined handler, whose metadata post comes from the nullable
+ * wrapper diamond rather than a parameter.
+ */
+private fun resolveParameterPostSource(
+    method: MutableMethod,
+    watermarkedDispatch: MethodReference,
+    watermarkedDispatchIndex: Int,
+): CapturedPostSource? {
+    val instructions = method.instructions
+    val payloadType = watermarkedDispatch.parameterTypes.getOrNull(2)?.toString()
+        ?: return null
+    val payloadRegister = instructions[watermarkedDispatchIndex].registersUsed.getOrNull(3)
+        ?: return null
+    val firstParameterRegister = method.p0Register +
+        if (AccessFlags.STATIC.isSet(method.accessFlags)) 0 else 1
+    val parameterRegisters = buildList {
+        var register = firstParameterRegister
+        for (parameter in method.parameterTypes) {
+            add(register)
+            register += if (parameter.toString() in setOf("J", "D")) 2 else 1
+        }
+    }
+    val candidates = instructions.mapIndexedNotNull { index, instruction ->
+        if (index >= watermarkedDispatchIndex) return@mapIndexedNotNull null
+        val reference = instruction.getReference<MethodReference>()
+            ?: return@mapIndexedNotNull null
+        val arguments = instruction.registersUsed
+        // Static metadata builder: registers line up with parameters, post is parameter 1.
+        if (reference.returnType != payloadType || reference.parameterTypes.size <= 1 ||
+            arguments.size != reference.parameterTypes.size ||
+            !reference.parameterTypes[1].toString().startsWith("L")
+        ) {
+            return@mapIndexedNotNull null
+        }
+        val postType = reference.parameterTypes[1].toString()
+        val postRegister = parameterRegisters.withIndex().firstOrNull { (parameterIndex, register) ->
+            method.parameterTypes[parameterIndex].toString() == postType &&
+                method.provesParameterValue(index, arguments[1], register)
+        }?.value ?: return@mapIndexedNotNull null
+        val metadataResult = instructions.getOrNull(index + 1) as? OneRegisterInstruction
+            ?: return@mapIndexedNotNull null
+        if (metadataResult.opcode != Opcode.MOVE_RESULT_OBJECT ||
+            !method.provesValueFromInstruction(
+                index + 1,
+                metadataResult.registerA,
+                watermarkedDispatchIndex,
+                payloadRegister,
+            )
+        ) {
+            return@mapIndexedNotNull null
+        }
+        CapturedPostSource(postRegister)
+    }
+    return requireAtMostOne(
+        "NewX video-tab parameter post source in $method",
+        candidates.distinct(),
+    )
 }
 
 /**
@@ -1091,27 +1187,51 @@ private fun MutableMethod.receiverRegister(): Int {
 }
 
 private fun NativeDownloadHook.install() {
+    if (isCapture) {
+        val source = post as CapturedPostSource
+        // Entry hook: labels stay on the original first instruction, as with other entry hooks.
+        method.insertHook(insertionIndex, relocateBranchTargets = false) {
+            invokeStatic(
+                methodReference(NATIVE_DOWNLOAD_CAPTURE),
+                moveToScratchIfHigh(source.captureRegister),
+            )
+        }
+        return
+    }
     method.insertHook(insertionIndex, relocateBranchTargets = true) {
         // Two registers is the complete budget: the working register becomes the handled flag
         // after the post is read, and the post register is dead once the route call returns.
         val postRegister = scratchRegister()
         val workRegister = scratchRegister()
         when (val source = post) {
-            is DirectPostSource -> iget(postRegister, source.thisRegister, source.field)
+            is DirectPostSource -> {
+                iget(postRegister, source.thisRegister, source.field)
+                invokeStatic(
+                    methodReference(NATIVE_DOWNLOAD_ROUTE),
+                    postRegister,
+                    moveToScratchIfHigh(urlRegister, STRING_DESCRIPTOR),
+                    moveToScratchIfHigh(mimeRegister, STRING_DESCRIPTOR),
+                )
+            }
             is HandlerPostSource -> {
                 move(workRegister, source.thisRegister, OBJECT_DESCRIPTOR)
                 iget(postRegister, workRegister, source.containerField)
                 ifEqz(postRegister, Target.Original)
                 readModelAccessor(source.accessor, postRegister)
                 ifEqz(postRegister, Target.Original)
+                invokeStatic(
+                    methodReference(NATIVE_DOWNLOAD_ROUTE),
+                    postRegister,
+                    moveToScratchIfHigh(urlRegister, STRING_DESCRIPTOR),
+                    moveToScratchIfHigh(mimeRegister, STRING_DESCRIPTOR),
+                )
             }
+            is CapturedPostSource -> invokeStatic(
+                methodReference(NATIVE_DOWNLOAD_CAPTURED_ROUTE),
+                moveToScratchIfHigh(urlRegister, STRING_DESCRIPTOR),
+                moveToScratchIfHigh(mimeRegister, STRING_DESCRIPTOR),
+            )
         }
-        invokeStatic(
-            methodReference(NATIVE_DOWNLOAD_ROUTE),
-            postRegister,
-            moveToScratchIfHigh(urlRegister, STRING_DESCRIPTOR),
-            moveToScratchIfHigh(mimeRegister, STRING_DESCRIPTOR),
-        )
         moveResult(workRegister, "Z")
         ifEqz(workRegister, Target.Original)
         if (returnsObject) {

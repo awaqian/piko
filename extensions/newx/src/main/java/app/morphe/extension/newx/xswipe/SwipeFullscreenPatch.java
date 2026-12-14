@@ -98,17 +98,23 @@ public final class SwipeFullscreenPatch {
     }
 
     /**
-     * X 12.50.0: the viewer's handler is one lambda of a merged lambda class. R8 gives each of its
-     * lambdas a byte tag, and the viewer's event handler has tag 7. The class constructor calls this
-     * for every lambda it builds; only the viewer's one is kept.
+     * The viewer's handler is one lambda / method reference of a merged class. R8 gives each
+     * of them a byte tag (12.50.0: ai.x.grok.bots.rendercards.a4 tag 7; 12.51.0:
+     * com.x.video.tab.mc tag 2, the handleEvent reference). The class constructor calls this
+     * for every instance it builds; only the viewer's tag, chosen by the patch for the
+     * matched shape, is kept.
      */
     private static final int VIEWER_HANDLER_TAG = 7;
 
     public static void register(Object handler, int tag) {
-        if (tag == VIEWER_HANDLER_TAG) register(handler);
+        register(handler, tag, VIEWER_HANDLER_TAG);
     }
 
-    /** The "orientation toggled" (fullscreen button) event singleton (com.x.video.tab.h7.a). */
+    public static void register(Object handler, int tag, int viewerTag) {
+        if (tag == viewerTag) register(handler);
+    }
+
+    /** The "orientation toggled" (fullscreen button) event singleton (h7.a in 12.50, v7.a in 12.51). */
     public static void setEvent(Object event) {
         fullscreenEvent = event;
     }

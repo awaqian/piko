@@ -142,6 +142,32 @@ private object NewXHomeTitleTapRefreshFingerprint : Fingerprint(
         ),
 )
 
+// 12.51 dropped the switch read and folded the title-tap branch into the home component's
+// event handler. The tap window is still the only ComparableTimeMark field in the home
+// tabbed package, and the handler still reads it, compares marks, and rearms it, so anchor
+// on that shape instead of the removed feature-switch key.
+private object NewXHomeTitleTapWindowFingerprint : Fingerprint(
+    definingClass = HOME_TABBED_PACKAGE,
+    returnType = "V",
+    filters =
+        listOf(
+            fieldAccess(
+                opcode = Opcode.IGET_OBJECT,
+                type = COMPARABLE_TIME_MARK_DESCRIPTOR,
+            ),
+            methodCall(
+                opcode = Opcode.INVOKE_INTERFACE,
+                definingClass = COMPARABLE_TIME_MARK_DESCRIPTOR,
+                parameters = listOf(COMPARABLE_TIME_MARK_DESCRIPTOR),
+                returnType = "J",
+            ),
+            fieldAccess(
+                opcode = Opcode.IPUT_OBJECT,
+                type = COMPARABLE_TIME_MARK_DESCRIPTOR,
+            ),
+        ),
+)
+
 /**
  * The Back-to-For-You handler and its analytics disappeared when explicit double taps gained
  * their own timing window. Foreground refresh still uses the timeout in the URT refresh policy.
@@ -154,9 +180,12 @@ private fun requireReplacedHomeBackRefresh() {
                 backRefreshAnalytics.joinToString { it.originalMethod.toString() },
         )
     }
+    val titleTapMatches =
+        NewXHomeTitleTapRefreshFingerprint.scopedMatchAllOrNull().orEmpty()
+            .ifEmpty { NewXHomeTitleTapWindowFingerprint.scopedMatchAll() }
     val titleTap = requireExactlyOne(
         "NewX home title-tap refresh handler",
-        NewXHomeTitleTapRefreshFingerprint.scopedMatchAll().map { it.originalMethod },
+        titleTapMatches.map { it.originalMethod },
     )
     val titleTapCode = titleTap.implementation?.instructions?.toList().orEmpty()
     val tapWindowField = requireExactlyOne(

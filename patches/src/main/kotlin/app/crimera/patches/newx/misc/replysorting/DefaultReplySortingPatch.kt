@@ -177,6 +177,35 @@ private fun Method.matchesMethodReference(reference: MethodReference): Boolean =
         parameterTypes.map(CharSequence::toString) ==
         reference.parameterTypes.map(CharSequence::toString)
 
+/**
+ * True when this initializer actually seeds the ranking mode: a direct `Relevance` read
+ * (12.45.1, 12.51) or a static `$default` bridge whose callee seeds it for an enum
+ * parameter (12.46.1). 12.51 adds a second `timelineRepository` coroutine in the same
+ * package that only collects flows and seeds nothing, so the fingerprint alone is no
+ * longer unique.
+ */
+private fun Method.hasReplySortingSeed(): Boolean {
+    val instructions = implementation?.instructions?.toList() ?: return false
+    if (instructions.any(::isRelevanceSget)) return true
+    return instructions.any { instruction ->
+        if (instruction.opcode != Opcode.INVOKE_STATIC &&
+            instruction.opcode != Opcode.INVOKE_STATIC_RANGE
+        ) {
+            return@any false
+        }
+        val reference = instruction.getReference<MethodReference>() ?: return@any false
+        val parameters = reference.parameterTypes.map(CharSequence::toString)
+        val owner = classDefByOrNull(reference.definingClass) ?: return@any false
+        owner.methods.any { callee ->
+            callee.matchesMethodReference(reference) &&
+                callee.implementation?.instructions?.any { calleeInstruction ->
+                    isRelevanceSget(calleeInstruction) &&
+                        calleeInstruction.getReference<FieldReference>()?.definingClass in parameters
+                } == true
+        }
+    }
+}
+
 private fun resolveDefaultRepositorySeedCall(repositoryMethod: Method): DefaultRepositorySeedCall {
     val instructions = repositoryMethod.implementation?.instructions?.toList()
         ?: throw PatchException("NewX reply sorting repository initializer has no body: $repositoryMethod")
@@ -511,7 +540,9 @@ val newXDefaultReplySortingPatch =
             val match =
                 requireExactlyOne(
                     label = "NewX Compose reply sorting initializer",
-                    candidates = NewXComposeReplySortingFingerprint.scopedMatchAllOrNull().orEmpty(),
+                    candidates =
+                        NewXComposeReplySortingFingerprint.scopedMatchAllOrNull().orEmpty()
+                            .filter { candidate -> candidate.method.hasReplySortingSeed() },
                 )
             val repositoryMethod = match.method
             val directSeeds =

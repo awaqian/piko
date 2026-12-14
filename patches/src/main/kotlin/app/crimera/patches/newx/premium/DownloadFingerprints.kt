@@ -1,8 +1,11 @@
 package app.crimera.patches.newx.premium
 
 import app.crimera.patches.common.requireAtMostOne
+import app.crimera.patches.common.requireExactlyOne
+import app.crimera.patches.common.scopedMatchAllOrNull
 import app.crimera.patches.newx.models.fieldForToStringLabel
 import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.Match
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.string
@@ -20,7 +23,18 @@ internal object NewXDownloadEventHandlerFingerprint : Fingerprint(
     filters = listOf(string("download_video_to_offline")),
 )
 
-/** Video-tab click handler that runs the media download/save path. */
+/**
+ * Video-tab click handler that runs the media download/save path.
+ *
+ * Up to 12.50 the event dispatcher and the download itself were one method taking the
+ * video-tab event. In 12.51.0-prod.01 they are split: the dispatcher
+ * (`Lcom/x/video/tab/r0;->l(Lcom/x/video/tab/ba;)V`, holding the
+ * `download_video_to_offline`/`download_video` scribe strings) forwards the ordinary
+ * download to `Lcom/x/video/tab/r0;->h(Lcom/x/models/media/t3;Lcom/x/models/r1;)V`
+ * (media, post), and only that extracted method still carries the subscription check,
+ * the downloadable check and the watermarked-download flag, in this order. Both shapes
+ * are therefore matched, with the parameter count as the only difference.
+ */
 internal object NewXVideoTabDownloadHandlerFingerprint : Fingerprint(
     definingClass = "Lcom/x/video/tab/",
     filters = listOf(
@@ -33,6 +47,31 @@ internal object NewXVideoTabDownloadHandlerFingerprint : Fingerprint(
     parameters = listOf("L"),
     returnType = "V",
 )
+
+/** 12.51 split shape of [NewXVideoTabDownloadHandlerFingerprint]: (media, post) parameters. */
+internal object NewXVideoTabDownloadHandlerSplitFingerprint : Fingerprint(
+    definingClass = "Lcom/x/video/tab/",
+    filters = listOf(
+        // Subscription check.
+        methodCall(definingClass = "Lcom/x/subscriptions/", returnType = "Z"),
+        // Media downloadable check.
+        methodCall(definingClass = "Lcom/x/models/", parameters = emptyList(), returnType = "Z"),
+        string("subscriptions_watermarked_video_download_enabled"),
+    ),
+    parameters = listOf("L", "L"),
+    returnType = "V",
+)
+
+/** The single video-tab download handler, in whichever of the two shapes this build uses. */
+internal fun resolveNewXVideoTabDownloadHandler(): Match =
+    requireExactlyOne(
+        "NewX video-tab download handler",
+        listOf(
+            NewXVideoTabDownloadHandlerFingerprint,
+            NewXVideoTabDownloadHandlerSplitFingerprint,
+        ).flatMap { fingerprint -> fingerprint.scopedMatchAllOrNull().orEmpty() }
+            .distinctBy { match -> match.originalMethod.toString() },
+    )
 
 // All-tier premium gate used by media saving.
 internal object SubscriptionsFeaturesHasAnyPremiumFingerprint : Fingerprint(

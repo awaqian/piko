@@ -42,6 +42,27 @@ public final class NativeDownloadRouter {
     }
 
     /**
+     * Post captured at video-tab download handler entry (12.51 split handler, where the
+     * post parameter register is reused for the URL before the watermarked dispatch).
+     * The handler runs synchronously on one thread from capture to dispatch, and every
+     * handler entry overwrites the capture before any dispatch can read it, so a capture
+     * left behind by an early return is never routed.
+     */
+    private static final ThreadLocal<Object> CAPTURED_VIDEO_TAB_POST = new ThreadLocal<>();
+
+    /** Called from injected bytecode at video-tab download handler entry. */
+    public static void captureVideoTabPost(Object post) {
+        CAPTURED_VIDEO_TAB_POST.set(post);
+    }
+
+    /** Routes a video-tab dispatch with the post captured at handler entry. */
+    public static boolean routeCaptured(String url, String mimeType) {
+        Object post = CAPTURED_VIDEO_TAB_POST.get();
+        CAPTURED_VIDEO_TAB_POST.remove();
+        return route(post, url, mimeType);
+    }
+
+    /**
      * Attempts to take over a native download.
      *
      * @param post the NewX post model the media belongs to, or null when the caller has none

@@ -357,14 +357,42 @@ private fun patchTimelineModelBridges(models: ResolvedNewXTimelineModels) {
         if (fallbackCalls.size != 1) return@mapNotNull null
         method
     }
-    if (immutableListConverterCandidates.size != 1) {
+    // X 12.51 shape: the converter no longer instance-of checks and falls back to a
+    // same-class helper; it null-checks and delegates to a single external
+    // (Iterable) -> same-immutable-list static (the kotlinx toImmutableList entry),
+    // returning an empty-list singleton for null. Accept that shape only when the
+    // legacy shape above does not resolve to exactly one candidate.
+    val delegatingConverterCandidates = if (immutableListConverterCandidates.size == 1) {
+        emptyList()
+    } else {
+        immutableListMatches.mapNotNull { match ->
+            val method = match.originalMethod
+            val instructions = method.implementation?.instructions?.toList() ?: return@mapNotNull null
+            if (!isJavaListType(method.returnType)) return@mapNotNull null
+            val delegateCalls = instructions.mapNotNull { instruction ->
+                val reference = instruction.getReference<MethodReference>() ?: return@mapNotNull null
+                reference.takeIf {
+                    instruction.opcode in INVOKE_STATIC_OPCODES &&
+                        it.definingClass != method.definingClass &&
+                        it.parameterTypes.map(CharSequence::toString) == listOf(ITERABLE_DESCRIPTOR) &&
+                        it.returnType == method.returnType
+                }
+            }
+            if (delegateCalls.size != 1) return@mapNotNull null
+            method
+        }
+    }
+    val resolvedConverterCandidates = immutableListConverterCandidates
+        .takeIf { it.size == 1 } ?: delegatingConverterCandidates
+    if (resolvedConverterCandidates.size != 1) {
         throw PatchException(
             "Expected one NewX timeline immutable-list converter, found " +
-                "${immutableListConverterCandidates.size}: " +
-                immutableListConverterCandidates.joinToString(),
+                "${immutableListConverterCandidates.size} legacy-shape and " +
+                "${delegatingConverterCandidates.size} delegating-shape: " +
+                (immutableListConverterCandidates + delegatingConverterCandidates).joinToString(),
         )
     }
-    val immutableListConverter = immutableListConverterCandidates.single()
+    val immutableListConverter = resolvedConverterCandidates.single()
     if (!AccessFlags.STATIC.isSet(immutableListConverter.accessFlags)) {
         throw PatchException("NewX timeline immutable-list converter is not static: $immutableListConverter")
     }
@@ -667,6 +695,12 @@ private fun patchTimelineModelBridges(models: ResolvedNewXTimelineModels) {
     filterClass.methods.remove(copyModuleStub)
     filterClass.methods.add(copyModule)
 }
+
+private val INVOKE_STATIC_OPCODES =
+    setOf(
+        Opcode.INVOKE_STATIC,
+        Opcode.INVOKE_STATIC_RANGE,
+    )
 
 private val INSTANCE_FIELD_WRITE_OPCODES =
     setOf(

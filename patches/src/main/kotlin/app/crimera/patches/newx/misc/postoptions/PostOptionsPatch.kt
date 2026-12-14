@@ -470,7 +470,7 @@ private fun injectLabelsAndIcons(contributions: List<PostOptionContribution>) {
 
     val iconFields = contributions.associateWith { resolveIconField(it.iconResourceName, iconType) }
 
-    fun app.crimera.bytecode.Block.emitIconRewrites() {
+    fun app.crimera.bytecode.Block.emitIconRewrites(targetRegister: Int = iconResultRegister) {
         // The icon checks share the reserved byte register; if-eqz and move-result both encode it.
         contributions.forEachIndexed { index, contribution ->
             if (index > 0) label(iconContinuationLabel(index))
@@ -487,7 +487,7 @@ private fun injectLabelsAndIcons(contributions: List<PostOptionContribution>) {
                     Target.Local(iconContinuationLabel(index + 1))
                 },
             )
-            sget(iconResultRegister, iconFields.getValue(contribution))
+            sget(targetRegister, iconFields.getValue(contribution))
         }
     }
 
@@ -506,33 +506,85 @@ private fun injectLabelsAndIcons(contributions: List<PostOptionContribution>) {
         }
     } else {
         val lastIconAssignmentIndex = afterLookup.maxOf(IconAssignment::index)
-        val sheetRowCallIndex =
-            requireExactlyOne(
-                label = "NewX post-options sheet row constructor call",
-                candidates =
-                    renderer.method.instructions.withIndex().mapNotNull { (index, instruction) ->
-                        if (index <= lastIconAssignmentIndex) return@mapNotNull null
-                        if (instruction.opcode !in setOf(Opcode.INVOKE_DIRECT, Opcode.INVOKE_DIRECT_RANGE)) {
-                            return@mapNotNull null
+        val sheetRowConstructorCalls =
+            renderer.method.instructions.withIndex().mapNotNull { (index, instruction) ->
+                if (index <= lastIconAssignmentIndex) return@mapNotNull null
+                if (instruction.opcode !in setOf(Opcode.INVOKE_DIRECT, Opcode.INVOKE_DIRECT_RANGE)) {
+                    return@mapNotNull null
+                }
+                val reference = instruction.getReference<MethodReference>() ?: return@mapNotNull null
+                val parameters = reference.parameterTypes.map(CharSequence::toString)
+                index.takeIf {
+                    reference.name == "<init>" &&
+                        parameters.take(3) == listOf(OBJECT_DESCRIPTOR, iconType, STRING_DESCRIPTOR) &&
+                        iconResultRegister in instruction.registersUsed
+                }
+            }
+        // The call that consumes the selected icon, paired with the register the icon
+        // rewrite must land in. Pre-12.51 the sheet row constructor takes the icon result
+        // register directly. 12.51 copies it to a carrier register and hands it to a
+        // static row composable as its single icon-typed parameter, so the rewrite has
+        // to target that carrier instead of the (by then dead) result register.
+        val (sheetRowCallIndex, iconTargetRegister) =
+            if (sheetRowConstructorCalls.isNotEmpty()) {
+                requireExactlyOne(
+                    label = "NewX post-options sheet row constructor call",
+                    candidates = sheetRowConstructorCalls,
+                ) to iconResultRegister
+            } else {
+                val iconCarriers = mutableSetOf(iconResultRegister)
+                val consumers = mutableListOf<Pair<Int, Int>>()
+                for ((index, instruction) in renderer.method.instructions.withIndex()) {
+                    if (index <= lastIconAssignmentIndex) continue
+                    if (instruction.opcode in OBJECT_MOVE_OPCODES) {
+                        val move = instruction as? TwoRegisterInstruction ?: continue
+                        // A move into the result register is another icon-selection arm,
+                        // not a clobber of the selected icon.
+                        if (move.registerB in iconCarriers ||
+                            move.registerA == iconResultRegister
+                        ) {
+                            iconCarriers += move.registerA
+                        } else {
+                            iconCarriers -= move.registerA
                         }
-                        val reference = instruction.getReference<MethodReference>() ?: return@mapNotNull null
-                        val parameters = reference.parameterTypes.map(CharSequence::toString)
-                        index.takeIf {
-                            reference.name == "<init>" &&
-                                parameters.take(3) == listOf(OBJECT_DESCRIPTOR, iconType, STRING_DESCRIPTOR) &&
-                                iconResultRegister in instruction.registersUsed
-                        }
-                    },
-            )
+                        continue
+                    }
+                    val destination = instruction.destinationRegisterOrNull()
+                    // Likewise, the arms that sget a native icon straight into the result
+                    // register after the last move assignment keep it a carrier.
+                    val isIconArm =
+                        instruction.opcode == Opcode.SGET_OBJECT &&
+                            destination == iconResultRegister &&
+                            instruction.getReference<FieldReference>()?.type == iconType
+                    if (destination != null && !isIconArm) iconCarriers -= destination
+                    if (instruction.opcode !in
+                        setOf(Opcode.INVOKE_STATIC, Opcode.INVOKE_STATIC_RANGE)
+                    ) {
+                        continue
+                    }
+                    val reference =
+                        instruction.getReference<MethodReference>() ?: continue
+                    val parameters = reference.parameterTypes.map(CharSequence::toString)
+                    val iconSlots = parameters.indices.filter { parameters[it] == iconType }
+                    if (iconSlots.size != 1 || STRING_DESCRIPTOR !in parameters) continue
+                    val slots = instruction.parameterSlotRegisters(reference) ?: continue
+                    val carrier = slots[iconSlots.single()]
+                    if (carrier in iconCarriers) consumers += index to carrier
+                }
+                requireExactlyOne(
+                    label = "NewX post-options sheet row consumer call",
+                    candidates = consumers,
+                )
+            }
         // Insert the icon hook first so the label hook index stays valid.
         renderer.method.insertHook(
             index = sheetRowCallIndex,
             excludedRegisters =
                 (renderer.method.instructions[sheetRowCallIndex].registersUsed +
-                    listOf(actionRegister, iconResultRegister)).distinct(),
+                    listOf(actionRegister, iconTargetRegister)).distinct(),
             relocateBranchTargets = true,
         ) {
-            emitIconRewrites()
+            emitIconRewrites(iconTargetRegister)
         }
         renderer.method.insertHook(
             index = labelHookIndex,

@@ -9,6 +9,9 @@ package app.crimera.patches.newx.swipe
  */
 
 
+import app.crimera.patches.common.requireAtMostOne
+import app.crimera.patches.common.requireExactlyOne
+import app.crimera.patches.common.scopedMatchAllOrNull
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
@@ -16,6 +19,8 @@ import app.morphe.patcher.patch.classDefForEach
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.patch.resourcePatch
+import app.morphe.patcher.string
+import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
@@ -33,11 +38,20 @@ private const val PIKO_SETTINGS_REGISTRY = "Lapp/morphe/extension/crimera/settin
 
 
 /**
- * Event handler of the X video viewer, X 12.50.0-prod.01. R8 now merges many lambdas into one class
- * (ai.x.grok.bots.rendercards.a4); a byte tag picks which lambda an instance is, and the viewer's
- * handler is tag 7 (it is the default branch of a4.invoke, the one that compares with h7).
- * The class has one constructor: 9 captured objects and the tag.
- * (Names change every release; 12.48.1 used androidx.compose.runtime.p2 with 9 typed parameters.)
+ * Event handler of the X video viewer. R8 merges many lambdas / method references into one
+ * class; a byte tag picks which one an instance is, and the extension keeps only the
+ * viewer's tag. Names and tags change every release, so each known shape is tried and
+ * exactly one must match:
+ *
+ * - 12.50.0-prod.01: ai.x.grok.bots.rendercards.a4, 9 captured objects + tag, viewer tag 7
+ *   (the default branch of a4.invoke, the one that compares with the h7 event).
+ *   (12.48.1 used androidx.compose.runtime.p2 with 9 typed parameters.)
+ * - 12.51.0-prod.01: com.x.video.tab.mc, a merged FunctionReferenceImpl whose generic
+ *   constructor is (arity, receiver, owner class, name, signature, flags, tag). The
+ *   viewer's handler is constructed in the viewer composable as
+ *   `handleEvent(Lcom/x/video/tab/VideoTabEvent;)V` with tag 2; mc.invoke case 2 casts
+ *   the argument to the VideoTabEvent interface (Lcom/x/video/tab/ba;) and forwards it to
+ *   the viewer's handleEvent. The other tags are unrelated method references.
  */
 private object ViewerHandlerConstructorFingerprint : Fingerprint(
     definingClass = "Lai/x/grok/bots/rendercards/a4;",
@@ -56,6 +70,75 @@ private object ViewerHandlerConstructorFingerprint : Fingerprint(
         "B",
     ),
 )
+
+private object ViewerHandlerConstructorFingerprint1251 : Fingerprint(
+    definingClass = "Lcom/x/video/tab/mc;",
+    name = "<init>",
+    returnType = "V",
+    parameters = listOf(
+        "I",
+        "Ljava/lang/Object;",
+        "Ljava/lang/Class;",
+        "Ljava/lang/String;",
+        "Ljava/lang/String;",
+        "I",
+        "B",
+    ),
+)
+
+/**
+ * The "orientation toggled" (fullscreen button) event singleton, resolved by its Kotlin
+ * object name rather than its obfuscated class: h7 in 12.50, v7 in 12.51, both with the
+ * singleton in a static self-typed field `a`. The per-shape descriptor below is only a
+ * fallback if a build strips the toString name.
+ */
+private object OrientationToggledEventFingerprint : Fingerprint(
+    definingClass = "Lcom/x/video/tab/",
+    name = "toString",
+    returnType = "Ljava/lang/String;",
+    parameters = listOf(),
+    filters = listOf(string("OrientationToggled")),
+)
+
+/** One merged-handler shape: constructor fingerprint, viewer tag, tag register, event fallback. */
+private class ViewerHandlerShape(
+    val fingerprint: Fingerprint,
+    val tag: Int,
+    val tagRegister: Int,
+    val eventField: String,
+)
+
+private val VIEWER_HANDLER_SHAPES = listOf(
+    ViewerHandlerShape(
+        fingerprint = ViewerHandlerConstructorFingerprint,
+        tag = 7,
+        tagRegister = 10,
+        eventField = "Lcom/x/video/tab/h7;->a:Lcom/x/video/tab/h7;",
+    ),
+    ViewerHandlerShape(
+        fingerprint = ViewerHandlerConstructorFingerprint1251,
+        tag = 2,
+        tagRegister = 7,
+        eventField = "Lcom/x/video/tab/v7;->a:Lcom/x/video/tab/v7;",
+    ),
+)
+
+/** Singleton field of the OrientationToggled event object, or the shape's known fallback. */
+private fun resolveOrientationToggledEventField(shape: ViewerHandlerShape): String {
+    val match = requireAtMostOne(
+        "Swipe to fullscreen OrientationToggled event",
+        OrientationToggledEventFingerprint.scopedMatchAllOrNull().orEmpty()
+            .distinctBy { it.originalClassDef.type },
+    ) ?: return shape.eventField
+    val eventClass = match.originalClassDef
+    val singleton = requireExactlyOne(
+        "Swipe to fullscreen OrientationToggled singleton field in ${eventClass.type}",
+        eventClass.fields.filter { field ->
+            AccessFlags.STATIC.isSet(field.accessFlags) && field.type == eventClass.type
+        },
+    )
+    return "${eventClass.type}->${singleton.name}:${eventClass.type}"
+}
 
 private object ApplicationOnCreateFingerprint : Fingerprint(
     definingClass = "Lcom/x/android/XApplication;",
@@ -82,17 +165,27 @@ val swipeFullscreenPatch = patch(
             "invoke-static/range {p0 .. p0}, $EXTENSION_CLASS;->install(Landroid/app/Application;)V"
         )
 
-        // 2) Capture the viewer event handler and the "orientation toggled" event (h7.a).
-        //    Insert-only before return-void. This constructor has no local registers, so the
-        //    parameter registers (already stored in fields by then) are reused: p0 = the lambda,
-        //    p10 = its tag. The extension keeps only the viewer's tag; p1 carries the event.
-        val constructor = ViewerHandlerConstructorFingerprint.method
+        // 2) Capture the viewer event handler and the "orientation toggled" event.
+        //    Insert-only before return-void. These constructors have no local registers, so
+        //    parameter registers (already stored in fields by then) are reused: p0 = the
+        //    handler, the shape's tag register = its tag, p1 = the expected viewer tag and
+        //    then the event. The extension keeps only instances with the viewer's tag.
+        val (constructorMatch, shape) = requireExactlyOne(
+            "Swipe to fullscreen viewer handler constructor",
+            VIEWER_HANDLER_SHAPES.flatMap { candidate ->
+                candidate.fingerprint.scopedMatchAllOrNull().orEmpty()
+                    .map { match -> match to candidate }
+            }.distinctBy { (match, _) -> match.originalMethod.toString() },
+        )
+        val eventField = resolveOrientationToggledEventField(shape)
+        val constructor = constructorMatch.method
         val returnIndex = constructor.implementation!!.instructions.count() - 1
         constructor.addInstructions(
             returnIndex,
             """
-                invoke-static {p0, p10}, $EXTENSION_CLASS;->register(Ljava/lang/Object;I)V
-                sget-object p1, Lcom/x/video/tab/h7;->a:Lcom/x/video/tab/h7;
+                const/4 p1, ${shape.tag}
+                invoke-static {p0, p${shape.tagRegister}, p1}, $EXTENSION_CLASS;->register(Ljava/lang/Object;II)V
+                sget-object p1, $eventField
                 invoke-static {p1}, $EXTENSION_CLASS;->setEvent(Ljava/lang/Object;)V
             """
         )

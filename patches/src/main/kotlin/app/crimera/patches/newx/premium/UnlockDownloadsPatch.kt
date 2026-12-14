@@ -470,11 +470,20 @@ internal fun resolveVideoDownloadSubscriptionResults(
     val references = results.map { handler.instructions[it - 1].getReference<MethodReference>()!!.toString() }
     val known = listOfNotNull(premium, offlinePremium, offlineFeature).map(MethodReference::toString)
     if (references.any { it !in known }) throw PatchException("Unknown NewX video subscription gate in $handler: $references")
-    for (required in listOfNotNull(premium, offlineFeature)) {
+    // 12.51 split shape: the extracted (media, post) download method no longer contains the
+    // offline-save arm (that stayed in the event dispatcher, which launches the offline
+    // coroutine through a sibling method), so it cannot carry the offline feature gate or
+    // the downstream offline-policy proof. Offline saving is still unlocked by forcing the
+    // premium/offline-premium checker methods themselves in the patch body, which is what
+    // the offline quota policy consults. The combined one-parameter handler keeps the
+    // full proof.
+    val splitHandler = handler.parameterTypes.size == 2 &&
+        !handler.hasDownloadString("download_video_to_offline")
+    for (required in listOfNotNull(premium, offlineFeature.takeIf { !splitHandler })) {
         requireExactlyOne("NewX video capability $required in $handler", references.filter { it == required.toString() })
     }
     val directOffline = requireAtMostOne("NewX direct offline premium capability in $handler", references.filter { it == offlinePremium.toString() })
-    if (directOffline == null) proveDownstreamOfflinePremium(handler, offlinePremium, classByType)
+    if (directOffline == null && !splitHandler) proveDownstreamOfflinePremium(handler, offlinePremium, classByType)
     return results
 }
 
@@ -645,10 +654,7 @@ val newXDownloadPatch =
                 "NewX offline-video feature gate",
                 SubscriptionsFeaturesOfflineVideoEnabledFingerprint.scopedMatchAllOrNull().orEmpty(),
             )
-            val videoHandler = requireExactlyOne(
-                "NewX video download handler",
-                NewXVideoTabDownloadHandlerFingerprint.scopedMatchAll(),
-            )
+            val videoHandler = resolveNewXVideoTabDownloadHandler()
             val videoResults = resolveVideoDownloadSubscriptionResults(
                 videoHandler.method,
                 premium.originalMethod,

@@ -85,6 +85,7 @@ private const val COMPOSER = "Landroidx/compose/runtime/Composer;"
 private const val FUNCTION1 = "Lkotlin/jvm/functions/Function1;"
 private const val FUNCTION3 = "Lkotlin/jvm/functions/Function3;"
 private const val FUNCTION2 = "Lkotlin/jvm/functions/Function2;"
+private const val FUNCTION0 = "Lkotlin/jvm/functions/Function0;"
 private const val OBJECT = "Ljava/lang/Object;"
 private const val STRING = "Ljava/lang/String;"
 private val INT_LIKE_PRIMITIVES = setOf("Z", "B", "S", "C", "I")
@@ -524,25 +525,58 @@ private fun resolvePagingEvent(classDefs: List<ClassDef>): ResolvedPagingEvent {
     val stateFlowGetterCall = stateFlowGetter.toNativeCall()
 
     // The trigger reads the paginator state, so only methods calling the state interface are checked.
-    val nativeTriggerCandidates =
+    // The scroll state (LazyListState) is obfuscated too; match it by the stable lazy scope
+    // instead of its release-specific short name. The lazy/grid state lives deeper and is
+    // excluded by the direct-scope check.
+    val stateCallers =
         Fingerprint(filters = listOf(methodCall(definingClass = stateInterface.type)))
             .matchAllOrNull().orEmpty().map { it.originalMethod }.filter { method ->
-                if (!AccessFlags.STATIC.isSet(method.accessFlags)) return@filter false
-                if (method.parameterTypes.size != 5) return@filter false
-                if (method.returnType != VOID_DESCRIPTOR) return@filter false
-                // The scroll state (LazyListState) is obfuscated too; match it by the
-                // stable lazy scope instead of its release-specific short name. The
-                // lazy/grid state lives deeper and is excluded by the direct-scope check.
-                val parameters = method.parameterDescriptors()
-                parameters.size == 5 &&
-                    parameters[0] == stateInterface.type &&
-                    isDirectDescriptorInScope(parameters[1], COMPOSE_LAZY_SCOPE) &&
-                    parameters[2] == FUNCTION2 &&
-                    parameters[3] == COMPOSER &&
-                    parameters[4] == INT_DESCRIPTOR
+                AccessFlags.STATIC.isSet(method.accessFlags) &&
+                    method.returnType == VOID_DESCRIPTOR
             }
+    // Pre-12.51 shape: (state, lazyState, Function2, Composer, changed) in that order.
+    val orderedTriggerCandidates = stateCallers.filter { method ->
+        val parameters = method.parameterDescriptors()
+        parameters.size == 5 &&
+            parameters[0] == stateInterface.type &&
+            isDirectDescriptorInScope(parameters[1], COMPOSE_LAZY_SCOPE) &&
+            parameters[2] == FUNCTION2 &&
+            parameters[3] == COMPOSER &&
+            parameters[4] == INT_DESCRIPTOR
+    }
+    // 12.51 reorders the parameters, moves the changed mask first and adds a Function0:
+    // (changed, lazyState, Composer, state, Function0, Function2). Match the parameter
+    // multiset instead of positions. The top paginator shares the state interface and the
+    // same multiset minus Function0, but only the bottom trigger reads isTerminated().
+    val reorderedTriggerCandidates = stateCallers.filter { method ->
+        val parameters = method.parameterDescriptors()
+        parameters.size in 5..6 &&
+            parameters.count { it == stateInterface.type } == 1 &&
+            parameters.count { it == FUNCTION2 } == 1 &&
+            parameters.count { it == COMPOSER } == 1 &&
+            parameters.count { it == INT_DESCRIPTOR } == 1 &&
+            parameters.count { isDirectDescriptorInScope(it, COMPOSE_LAZY_SCOPE) } == 1 &&
+            parameters.all { parameter ->
+                parameter == stateInterface.type ||
+                    parameter == FUNCTION0 ||
+                    parameter == FUNCTION2 ||
+                    parameter == COMPOSER ||
+                    parameter == INT_DESCRIPTOR ||
+                    isDirectDescriptorInScope(parameter, COMPOSE_LAZY_SCOPE)
+            } &&
+            method.implementation?.instructions?.any { instruction ->
+                val reference = instruction.getReference<MethodReference>()
+                reference != null &&
+                    reference.definingClass == stateInterface.type &&
+                    reference.name == "isTerminated" &&
+                    reference.parameterTypes.isEmpty()
+            } == true
+    }
     val nativeTrigger =
-        requireExactlyOne("NewX native bottom paginator scroll trigger", nativeTriggerCandidates)
+        requireExactlyOne(
+            "NewX native bottom paginator scroll trigger",
+            orderedTriggerCandidates.ifEmpty { reorderedTriggerCandidates },
+        )
     val triggerStateMethods =
         nativeTrigger.implementation?.instructions
             ?.mapNotNull { instruction -> instruction.getReference<MethodReference>() }
@@ -552,15 +586,29 @@ private fun resolvePagingEvent(classDefs: List<ClassDef>): ResolvedPagingEvent {
             }
             ?.distinctBy { reference -> reference.toString() }
             .orEmpty()
+    // Threshold/needs-more are the abstract state surface. 12.51's trigger also reads the
+    // interface's concrete loaded-page-count int and isTerminated() as remember keys, so
+    // concrete interface methods must not compete with the abstract pair.
+    val abstractStateMethods =
+        stateInterface.methods
+            .filter { method ->
+                AccessFlags.ABSTRACT.isSet(method.accessFlags) &&
+                    method.parameterTypes.isEmpty()
+            }.map { method -> method.name to method.returnType }
+            .toSet()
+    val abstractTriggerStateMethods =
+        triggerStateMethods.filter { reference ->
+            (reference.name to reference.returnType) in abstractStateMethods
+        }
     val thresholdMethod = requireExactlyOne(
         "NewX native bottom paginator threshold state method",
-        triggerStateMethods.filter { reference ->
+        abstractTriggerStateMethods.filter { reference ->
             reference.returnType == INT_DESCRIPTOR
         },
     ).toNativeCall()
     val needsMoreMethod = requireExactlyOne(
         "NewX native bottom paginator needs-more state method",
-        triggerStateMethods.filter { reference ->
+        abstractTriggerStateMethods.filter { reference ->
             reference.returnType == "Z" &&
                 reference.name != "isTerminated"
         },

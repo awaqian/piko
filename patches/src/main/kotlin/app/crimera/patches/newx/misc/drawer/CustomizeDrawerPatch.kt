@@ -50,6 +50,7 @@ import app.crimera.patches.common.requireAtMostOne
 import app.crimera.patches.common.requireExactlyOne
 import app.crimera.patches.common.valueReachesRegister
 import app.crimera.patches.common.scopedMatchAll
+import app.crimera.patches.common.scopedMatchAllOrNull
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.fieldAccess
@@ -561,25 +562,32 @@ private fun resolveItemDrawerTabNavigation(
     val communitiesItem = requireExactlyOne(
         "NewX drawer Communities item", model.branchesWithTitle(communitiesTitle),
     ).itemType
-    val match = requireExactlyOne(
-        "NewX item drawer Communities navigation",
-        Fingerprint(
-            definingClass = "Lcom/x/main/landing/",
-            parameters = listOf(itemType),
-            returnType = "V",
-            isStatic = false,
-            filters = listOf(
-                fieldAccess(opcode = Opcode.SGET_OBJECT, definingClass = communitiesItem, type = communitiesItem),
-                fieldAccess(opcode = Opcode.SGET_OBJECT, definingClass = tabData.navigationType, name = "COMMUNITIES"),
-                methodCall(
-                    definingClass = FUNCTION1_DESCRIPTOR,
-                    name = "invoke",
-                    parameters = listOf(OBJECT_DESCRIPTOR),
-                    returnType = OBJECT_DESCRIPTOR,
-                    opcodes = INVOKE_INTERFACE_OPCODES,
-                ),
+    // The handler dispatches every drawer item and switches tabs through one Function1
+    // callback. Through 12.50 the Communities branch fed COMMUNITIES to that callback
+    // inline; 12.51 extracted that branch into a helper, leaving SPACES as the only
+    // navigation enum the handler itself feeds to the callback. Either read proves the
+    // same callback, component fields, and close call resolved below.
+    fun tabNavigationFingerprint(enumEntry: String) = Fingerprint(
+        definingClass = "Lcom/x/main/landing/",
+        parameters = listOf(itemType),
+        returnType = "V",
+        isStatic = false,
+        filters = listOf(
+            fieldAccess(opcode = Opcode.SGET_OBJECT, definingClass = communitiesItem, type = communitiesItem),
+            fieldAccess(opcode = Opcode.SGET_OBJECT, definingClass = tabData.navigationType, name = enumEntry),
+            methodCall(
+                definingClass = FUNCTION1_DESCRIPTOR,
+                name = "invoke",
+                parameters = listOf(OBJECT_DESCRIPTOR),
+                returnType = OBJECT_DESCRIPTOR,
+                opcodes = INVOKE_INTERFACE_OPCODES,
             ),
-        ).scopedMatchAll(),
+        ),
+    )
+    val match = requireExactlyOne(
+        "NewX item drawer tab navigation",
+        tabNavigationFingerprint("COMMUNITIES").scopedMatchAllOrNull().orEmpty()
+            .ifEmpty { tabNavigationFingerprint("SPACES").scopedMatchAll() },
     )
     val method = match.originalMethod
     val code = method.instructions.toList()
@@ -590,7 +598,7 @@ private fun resolveItemDrawerTabNavigation(
     val (closeReceiver, closeArgument) = code[close].registersUsed
     val enumRegister = (code[enumRead] as OneRegisterInstruction).registerA
     if (!method.provesValueFromInstruction(enumRead, enumRegister, tabChange, tabArgument)) {
-        throw PatchException("NewX drawer Communities enum does not reach the tab callback in $method")
+        throw PatchException("NewX drawer navigation enum does not reach the tab callback in $method")
     }
 
     fun componentField(callIndex: Int, register: Int): FieldReference = requireExactlyOne(

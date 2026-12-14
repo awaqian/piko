@@ -59,6 +59,10 @@ private val TIMELINE_TABS_LEADING_OBJECT_COUNTS = 1..2
 // Boolean flag slots between the callback prefix and the trailing group.
 private const val TIMELINE_TABS_FLAG_COUNT = 3
 
+// 12.51 added a common-tabs config object after the flag band on the pager-state variant
+// (pages, pager, callbacks, ZZZ, Lcom/x/ui/common/tabs/f0;, tail); the pages-only variant
+// keeps the bare flag band. Accept either band so both variants resolve on old and new builds.
+
 private val TIMELINE_ADD_TAB_PARAMETERS =
     listOf(
         FUNCTION_ZERO_DESCRIPTOR,
@@ -175,9 +179,17 @@ private fun hasTimelineTabsParameters(
     val callbackStart = leadingObjects
     val flagStart = callbackStart + TIMELINE_TABS_CALLBACK_PREFIX.size
     val tailStart = parameters.size - TIMELINE_TABS_TAIL.size
-    if (tailStart - flagStart != TIMELINE_TABS_FLAG_COUNT) return false
+    if (tailStart < flagStart) return false
+    val flagBand = parameters.subList(flagStart, tailStart)
+    val hasFlagBand =
+        flagBand.size == TIMELINE_TABS_FLAG_COUNT &&
+            flagBand.all { it == BOOLEAN_DESCRIPTOR }
+    val hasFlagBandWithTabsConfig =
+        flagBand.size == TIMELINE_TABS_FLAG_COUNT + 1 &&
+            flagBand.take(TIMELINE_TABS_FLAG_COUNT).all { it == BOOLEAN_DESCRIPTOR } &&
+            flagBand.last().startsWith(COMMON_TABS_SCOPE)
+    if (!hasFlagBand && !hasFlagBandWithTabsConfig) return false
     if (parameters.subList(callbackStart, flagStart) != TIMELINE_TABS_CALLBACK_PREFIX) return false
-    if (parameters.subList(flagStart, tailStart).any { it != BOOLEAN_DESCRIPTOR }) return false
     return parameters.subList(tailStart, parameters.size) == TIMELINE_TABS_TAIL
 }
 
