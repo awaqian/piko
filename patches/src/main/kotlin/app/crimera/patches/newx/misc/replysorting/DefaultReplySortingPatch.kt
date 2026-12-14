@@ -547,6 +547,40 @@ internal fun resolveReplySortingSelectionSite(
         }
     }
 
+    if (sites.isEmpty()) {
+        // Release-specific selection shapes: dump every cast and store candidate so the
+        // expected shape of the build can be read back from the failure.
+        val castDump =
+            instructions.withIndex().filter { (index, instruction) ->
+                index < defaultUrtIndex && instruction.opcode == Opcode.CHECK_CAST
+            }.joinToString(", ") { (index, instruction) ->
+                val cast = instruction as? OneRegisterInstruction
+                val type = instruction.getReference<TypeReference>()?.type
+                val proven =
+                    cast != null &&
+                        method.provesParameterValue(index, cast.registerA, selectedParameterRegister)
+                "#$index->$type v${cast?.registerA} provenFromParameter=$proven"
+            }
+        val storeDump =
+            instructions.withIndex().filter { (_, instruction) ->
+                instruction.opcode == Opcode.IPUT_OBJECT
+            }.joinToString(", ") { (index, instruction) ->
+                val store = instruction as? TwoRegisterInstruction
+                val field = instruction.getReference<FieldReference>()
+                val reachesAnchor = defaultUrtIndex in successors.reachableIndicesFrom(index).orEmpty()
+                "#$index type=${field?.type} ${field?.definingClass}->${field?.name} " +
+                    "v${store?.registerA}<-v${store?.registerB} " +
+                    "beforeAnchor=${index < defaultUrtIndex} reachesAnchor=$reachesAnchor"
+            }
+        throw PatchException(
+            "NewX reply sorting selection diagnostics: method=$method " +
+                "static=${AccessFlags.STATIC.isSet(method.accessFlags)} parameterType=$parameterType " +
+                "registers=${implementation.registerCount} selectedRegister=$selectedParameterRegister " +
+                "anchorIndex=$defaultUrtIndex sources=$sources " +
+                "checkCasts=[$castDump] stores=[$storeDump]",
+        )
+    }
+
     return requireExactlyOne(
         label = "reply sorting selection cast-to-store site for $enumClass",
         candidates = sites,
