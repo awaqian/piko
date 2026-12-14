@@ -1,3 +1,9 @@
+## [3.15.2](https://github.com/awaqian/piko/compare/v3.15.1...v3.15.2) (2026-12-14)
+
+### 🐛 Bug Fixes
+
+* **Twitter:** keep inert Google meta-data declarations Disconnect Google removed ([f65f7c4](https://github.com/awaqian/piko/commit/f65f7c49d552db8403cee9501e06b5478c895012))
+
 ## [3.15.1](https://github.com/awaqian/piko/compare/v3.15.0...v3.15.1) (2026-12-14)
 
 ### 🐛 Bug Fixes
