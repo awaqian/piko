@@ -3,7 +3,9 @@ package app.crimera.patches.newx.misc.disconnectgoogle
 import app.crimera.patches.newx.utils.Constants.COMPATIBILITY_NEW_X
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.patch.document
+import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
+import app.morphe.patcher.string
 import app.morphe.patcher.util.returnEarly
 import org.w3c.dom.Element
 
@@ -12,16 +14,23 @@ import org.w3c.dom.Element
  *
  * - Manifest: Play services / Play Core / datatransport components and the
  *   FCM messaging service are removed, so push notifications stop.
- * - Firebase itself stays initialized locally: FirebaseInitProvider and the
+ * - Firebase itself stays initialized locally: FirebaseInitProvider /
+ *   XFirebaseInitProvider, ComponentDiscoveryService, and the
  *   com.google.firebase.components:* registrar meta-data are kept, because
  *   XApplication.onCreate dereferences FirebaseCrashlytics and crashes with
  *   "FirebaseCrashlytics component is not present" when they are removed.
- *   Data collection is disabled instead via meta-data flags (Crashlytics,
- *   Analytics, ads ID, messaging auto-init all off), so nothing uploads.
+ *   ComponentDiscoveryService must survive because the registrar meta-data
+ *   elements are nested inside it.
+ *   Data collection/deactivation flags are set via meta-data (Crashlytics,
+ *   Analytics, Performance, Sessions, ads ID, messaging auto-init all off),
+ *   so nothing uploads.
  * - Permissions: AD_ID and the C2DM receive permission are removed.
  * - Bytecode: GoogleApiAvailability reports SERVICE_DISABLED, so GMS
  *   clients (fused location, integrity, maps, ads) fail closed instead of
  *   talking to Play services. Location then falls back to LocationManager.
+ *   Crashlytics DataCollectionArbiter.isAutomaticDataCollectionEnabled() is
+ *   also forced to return false so X's startup call to
+ *   setCrashlyticsCollectionEnabled(true) cannot re-enable collection.
  *
  * Trade-offs are intentional: no push notifications, no Play Integrity
  * token, no Google Maps tiles, no Firebase analytics/crash upload.
@@ -36,14 +45,27 @@ private val GOOGLE_COMPONENT_PREFIXES = listOf(
 
 /** Entries that must survive or FirebaseApp never initializes and X crashes at launch. */
 private fun isKeptFirebaseEntry(tag: String, name: String): Boolean =
-    (tag == "provider" && name == "com.google.firebase.provider.FirebaseInitProvider") ||
+    (tag == "provider" && (name == "com.google.firebase.provider.FirebaseInitProvider" ||
+        name == "com.x.android.firebase.XFirebaseInitProvider")) ||
+        (tag == "service" && name == "com.google.firebase.components.ComponentDiscoveryService") ||
         (tag == "meta-data" && name.startsWith("com.google.firebase.components:"))
 
-private val COLLECTION_DISABLED_META_DATA = listOf(
-    "firebase_crashlytics_collection_enabled",
-    "firebase_analytics_collection_enabled",
-    "google_analytics_adid_collection_enabled",
-    "firebase_messaging_auto_init_enabled",
+private val FIREBASE_DISABLED_META_DATA = mapOf(
+    "firebase_data_collection_default_enabled" to "false",
+    "firebase_crashlytics_collection_enabled" to "false",
+    "firebase_analytics_collection_enabled" to "false",
+    "firebase_analytics_collection_deactivated" to "true",
+    "firebase_performance_collection_enabled" to "false",
+    "firebase_performance_collection_deactivated" to "true",
+    "firebase_sessions_enabled" to "false",
+    "google_analytics_adid_collection_enabled" to "false",
+    "google_analytics_automatic_screen_reporting_enabled" to "false",
+    "google_analytics_default_allow_analytics_storage" to "false",
+    "google_analytics_default_allow_ad_storage" to "false",
+    "google_analytics_default_allow_ad_user_data" to "false",
+    "google_analytics_default_allow_ad_personalization_signals" to "false",
+    "firebase_messaging_auto_init_enabled" to "false",
+    "firebase_messaging_notification_delegation_enabled" to "false",
 )
 
 private val GOOGLE_PERMISSIONS = setOf(
@@ -65,6 +87,15 @@ private object GoogleApiAvailabilityWithVersionFingerprint : Fingerprint(
     parameters = listOf("Landroid/content/Context;", "I"),
 )
 
+private object CrashlyticsDataCollectionLogFingerprint : Fingerprint(
+    returnType = "V",
+    parameters = listOf("Z"),
+    filters = listOf(
+        string("Crashlytics automatic data collection "),
+        string("firebase_crashlytics_collection_enabled manifest flag"),
+    ),
+)
+
 @Suppress("unused")
 val disconnectGooglePatch = patch(
     name = "Disconnect Google",
@@ -81,6 +112,22 @@ val disconnectGooglePatch = patch(
         GoogleApiAvailabilityFingerprint.methodOrNull?.returnEarly(3)
         GoogleApiAvailabilityWithVersionFingerprint.methodOrNull?.returnEarly(3)
 
+        // Force Crashlytics DataCollectionArbiter.isAutomaticDataCollectionEnabled()
+        // to return false so X's startup setCrashlyticsCollectionEnabled(true) call
+        // cannot re-enable Crashlytics upload or settings fetches.
+        var crashlyticsCollectionForcedOff = false
+        val arbiterLogMatch = CrashlyticsDataCollectionLogFingerprint.matchAllOrNull()?.singleOrNull()
+        if (arbiterLogMatch != null) {
+            val arbiterClass = mutableClassDefBy(arbiterLogMatch.originalClassDef.type)
+            val isEnabledMethod = arbiterClass.methods.singleOrNull {
+                it.returnType == "Z" && it.parameterTypes.isEmpty()
+            }
+            if (isEnabledMethod != null) {
+                isEnabledMethod.returnEarly(false)
+                crashlyticsCollectionForcedOff = true
+            }
+        }
+
         var removed = 0
         document("AndroidManifest.xml").use { document ->
             val manifest = document.documentElement
@@ -96,7 +143,7 @@ val disconnectGooglePatch = patch(
             }
 
             // Remove every Google component declaration, except the Firebase
-            // init provider and component registrars X needs to launch.
+            // init provider, ComponentDiscoveryService, and component registrars X needs to launch.
             for (tag in listOf("service", "receiver", "provider", "activity", "activity-alias", "meta-data")) {
                 val elements = manifest.getElementsByTagName(tag)
                 for (i in elements.length - 1 downTo 0) {
@@ -124,18 +171,21 @@ val disconnectGooglePatch = patch(
             val metaData = application.getElementsByTagName("meta-data")
             for (i in metaData.length - 1 downTo 0) {
                 val element = metaData.item(i) as Element
-                if (element.getAttribute("android:name") in COLLECTION_DISABLED_META_DATA) {
+                if (element.getAttribute("android:name") in FIREBASE_DISABLED_META_DATA) {
                     element.parentNode.removeChild(element)
                 }
             }
-            for (name in COLLECTION_DISABLED_META_DATA) {
+            for ((name, value) in FIREBASE_DISABLED_META_DATA) {
                 val element = document.createElement("meta-data")
                 element.setAttribute("android:name", name)
-                element.setAttribute("android:value", "false")
+                element.setAttribute("android:value", value)
                 application.appendChild(element)
             }
         }
-        println("Disconnect Google: removed $removed manifest entries, Firebase collection disabled")
+        println(
+            "Disconnect Google: removed $removed manifest entries, Firebase collection disabled, " +
+                "CrashlyticsDataCollectionArbiter forced off=$crashlyticsCollectionForcedOff",
+        )
         check(removed > 0) { "Disconnect Google: no Google components found in the manifest of this X version" }
     }
 }
