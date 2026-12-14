@@ -1,3 +1,9 @@
+## [3.14.2](https://github.com/awaqian/piko/compare/v3.14.1...v3.14.2) (2026-12-14)
+
+### 🐛 Bug Fixes
+
+* **Twitter:** Reply sorting prefetch seed and image downloadable on X 12.51 ([12bd94b](https://github.com/awaqian/piko/commit/12bd94b0e26d677ef54ed115596abc50caa6babf))
+
 ## [3.14.1](https://github.com/awaqian/piko/compare/v3.14.0...v3.14.1) (2026-12-14)
 
 ### 🐛 Bug Fixes
