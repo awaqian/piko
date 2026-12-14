@@ -112,6 +112,14 @@ internal object SubscriptionsFeaturesOfflineVideoEnabledFingerprint : Fingerprin
 
 private const val DOWNLOADABLE_TEXT = ", isDownloadable="
 
+/**
+ * The downloadable field of a media-content model class, derived from its `toString()`
+ * label. Needed when a build has no downloadable accessor method to match at all (see
+ * [MediaContentImageClassFingerprint]): the field is then forced at construction instead.
+ */
+internal fun mediaContentDownloadableField(classDef: ClassDef): FieldReference =
+    downloadableField(classDef)
+
 // The model accessor is obfuscated, so derive its field from the semantic toString label. The
 // shared resolver handles both direct and helper-based StringBuilder layouts.
 private fun downloadableField(classDef: ClassDef): FieldReference {
@@ -205,7 +213,7 @@ private fun isLegacyDownloadableAccessor(
     return accessors.single().toString() == method.toString()
 }
 
-private object MediaContentVideoClassFingerprint : Fingerprint(
+internal object MediaContentVideoClassFingerprint : Fingerprint(
     definingClass = "Lcom/x/models/",
     name = "toString",
     filters = listOf(string("MediaContentVideo(mediaId=")),
@@ -221,7 +229,7 @@ internal object MediaContentVideoIsDownloadableFingerprint : Fingerprint(
     },
 )
 
-private object MediaContentGifClassFingerprint : Fingerprint(
+internal object MediaContentGifClassFingerprint : Fingerprint(
     definingClass = "Lcom/x/models/",
     name = "toString",
     filters = listOf(string("MediaContentGif(mediaId=")),
@@ -237,13 +245,24 @@ internal object MediaContentGifIsDownloadableFingerprint : Fingerprint(
     },
 )
 
-private object MediaContentImageClassFingerprint : Fingerprint(
+/**
+ * In 12.51.0-prod.01 the image model (`Lcom/x/models/u4;`) has no downloadable accessor
+ * at all: unlike the video (`Lcom/x/models/x4;->h()Z`) and GIF (`Lcom/x/models/r4;->h()Z`)
+ * models, which implement the `Lcom/x/models/media/t3;->h()Z` interface method, it
+ * implements no interface and declares no no-argument boolean method, and every reader
+ * reads the public final field rendered as `isDownloadable=` in `toString()` directly.
+ * The accessor fingerprint below therefore matches nothing on that build, and the
+ * patch falls back to this class fingerprint plus forcing the field's constructor
+ * writes. Older builds keep the accessor shape, which is tried first.
+ */
+internal object MediaContentImageClassFingerprint : Fingerprint(
     definingClass = "Lcom/x/models/",
     name = "toString",
     filters = listOf(string("MediaContentImage(mediaId=")),
 )
 
-// Resolve either a preserved property name or the structural obfuscated accessor.
+// Resolve either a preserved property name or the structural obfuscated accessor. Absent
+// entirely on 12.51 (see above); the class fingerprint is the fallback there.
 internal object MediaContentImageIsDownloadableFingerprint : Fingerprint(
     classFingerprint = MediaContentImageClassFingerprint,
     returnType = "Z",

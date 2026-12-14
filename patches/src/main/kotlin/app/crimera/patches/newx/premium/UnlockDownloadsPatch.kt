@@ -8,6 +8,7 @@ import app.crimera.patches.common.OBJECT_MOVE_OPCODES
 import app.crimera.patches.common.INTEGER_MOVE_OPCODES
 import app.crimera.patches.common.scopedMatchAll
 import app.crimera.patches.common.scopedMatchAllOrNull
+import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.Match
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.PatchException
@@ -567,22 +568,16 @@ private fun forceBooleanResult(match: Match) {
     }
 }
 
-private fun forceMediaClassDownloadable(match: Match) {
-    val booleanFields =
-        match.method.instructions
-            .mapNotNull { it.getReference<FieldReference>() }
-            .filter { it.type == "Z" }
-            .distinctBy(FieldReference::toString)
-    if (booleanFields.size != 1) {
-        throw PatchException(
-            "Expected one NewX downloadable boolean field in ${match.originalMethod}, found " +
-                "${booleanFields.size}: ${booleanFields.joinToString()}",
-        )
-    }
-    val downloadableField = booleanFields.single()
-
-    forceBooleanResult(match)
-
+/**
+ * Forces every constructor write of [downloadableField] in the matched media class to
+ * true. This is the whole unlock when the model has no downloadable accessor (12.51
+ * image model): its field is public final, every reader reads it directly, and its only
+ * writes in the dex are the constructor ones patched here.
+ */
+private fun forceDownloadableConstructorWrites(
+    match: Match,
+    downloadableField: FieldReference,
+) {
     val constructors = match.classDef.methods.filter { it.name == "<init>" }
     if (constructors.isEmpty()) {
         throw PatchException("NewX downloadable media class has no constructors: ${match.originalClassDef.type}")
@@ -616,6 +611,51 @@ private fun forceMediaClassDownloadable(match: Match) {
             "NewX downloadable field is never initialized in a constructor: $downloadableField",
         )
     }
+}
+
+private fun forceMediaClassDownloadable(match: Match) {
+    val booleanFields =
+        match.method.instructions
+            .mapNotNull { it.getReference<FieldReference>() }
+            .filter { it.type == "Z" }
+            .distinctBy(FieldReference::toString)
+    if (booleanFields.size != 1) {
+        throw PatchException(
+            "Expected one NewX downloadable boolean field in ${match.originalMethod}, found " +
+                "${booleanFields.size}: ${booleanFields.joinToString()}",
+        )
+    }
+    val downloadableField = booleanFields.single()
+
+    forceBooleanResult(match)
+    forceDownloadableConstructorWrites(match, downloadableField)
+}
+
+/**
+ * Unlocks one media model's downloadability, old shape first: a downloadable accessor
+ * method when the build has one (forced to true, plus its field's constructor writes),
+ * otherwise the model class itself (its `toString()` match), forcing only the
+ * downloadable field's constructor writes. 12.51 needs the second shape for images;
+ * video and GIF still take the first.
+ */
+private fun forceMediaDownloadable(
+    label: String,
+    accessorFingerprint: Fingerprint,
+    classFingerprint: Fingerprint,
+) {
+    val accessorMatches = accessorFingerprint.scopedMatchAllOrNull().orEmpty()
+    if (accessorMatches.isNotEmpty()) {
+        requireMatches("$label method", accessorMatches, expectedCount = 1)
+            .forEach(::forceMediaClassDownloadable)
+        return
+    }
+    requireMatches("$label class", classFingerprint.scopedMatchAll(), expectedCount = 1)
+        .forEach { match ->
+            forceDownloadableConstructorWrites(
+                match,
+                mediaContentDownloadableField(match.originalClassDef),
+            )
+        }
 }
 
 private fun requireMatches(
@@ -679,20 +719,20 @@ val newXDownloadPatch =
             timelineHandler.method.forceSubscriptionFeatureResults(timelineResults)
             listOfNotNull(premium, offlinePremium, offlineFeature).forEach(::forceBooleanResult)
 
-            requireMatches(
-                "NewX video media downloadability method",
-                MediaContentVideoIsDownloadableFingerprint.scopedMatchAll(),
-                expectedCount = 1,
-            ).forEach(::forceMediaClassDownloadable)
-            requireMatches(
-                "NewX GIF media downloadability method",
-                MediaContentGifIsDownloadableFingerprint.scopedMatchAll(),
-                expectedCount = 1,
-            ).forEach(::forceMediaClassDownloadable)
-            requireMatches(
-                "NewX image media downloadability method",
-                MediaContentImageIsDownloadableFingerprint.scopedMatchAll(),
-                expectedCount = 1,
-            ).forEach(::forceMediaClassDownloadable)
+            forceMediaDownloadable(
+                "NewX video media downloadability",
+                MediaContentVideoIsDownloadableFingerprint,
+                MediaContentVideoClassFingerprint,
+            )
+            forceMediaDownloadable(
+                "NewX GIF media downloadability",
+                MediaContentGifIsDownloadableFingerprint,
+                MediaContentGifClassFingerprint,
+            )
+            forceMediaDownloadable(
+                "NewX image media downloadability",
+                MediaContentImageIsDownloadableFingerprint,
+                MediaContentImageClassFingerprint,
+            )
         }
     }

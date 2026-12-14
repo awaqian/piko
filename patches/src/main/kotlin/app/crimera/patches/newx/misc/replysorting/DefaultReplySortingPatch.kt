@@ -47,6 +47,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OffsetInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.ThreeRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
@@ -138,6 +139,84 @@ internal fun Method.enumSeeds(
         }
         val register = (instruction as OneRegisterInstruction).registerA
         ReplySortingSeed(index, register).takeIf { seedFlowsIntoInvoke(index, register, accepts) }
+    }
+}
+
+private fun Instruction.destinationRegisterOrNull(): Int? {
+    if (!opcode.setsRegister()) return null
+    return when (this) {
+        is ThreeRegisterInstruction -> registerA
+        is TwoRegisterInstruction -> registerA
+        is OneRegisterInstruction -> registerA
+        else -> null
+    }
+}
+
+private val MOVE_OBJECT_OPCODES = setOf(
+    Opcode.MOVE_OBJECT,
+    Opcode.MOVE_OBJECT_FROM16,
+    Opcode.MOVE_OBJECT_16,
+)
+
+/**
+ * May-flow variant of [enumSeeds] for the 12.51 conversation prefetch. There the `Relevance`
+ * read is only the fallback default: a cached ranking mode, when present, conditionally
+ * overwrites the seed register (`if (cached != null) seed = cached`) before the merged value
+ * reaches the prefetch request constructors, so the all-paths proof in [enumSeeds] fails at
+ * that join even though rewriting the seed is exactly right — the cached choice still wins,
+ * and the configured default applies only when there is no cached choice. This analysis tracks
+ * the registers that may still hold the seed value (union at joins, killed by any overwrite
+ * other than a check-cast or a move of a tracked register) and accepts the seed when it may
+ * reach an argument accepted by [accepts]. Callers try the strict proof first and keep the
+ * exactly-one requirement, so a second seed in the same constructor (the InstanceKeeper
+ * StateFlow seed, whose register is overwritten by its move-result) cannot match.
+ */
+internal fun Method.enumSeedsWithConditionalOverride(
+    enumClass: String,
+    accepts: (MethodReference, Int) -> Boolean,
+): List<ReplySortingSeed> {
+    val code = implementation?.instructions?.toList().orEmpty()
+    val successors = normalControlFlowSuccessors() ?: return emptyList()
+    return code.withIndex().mapNotNull { (seedIndex, instruction) ->
+        if (!isRelevanceSget(instruction) ||
+            instruction.getReference<FieldReference>()?.definingClass != enumClass
+        ) {
+            return@mapNotNull null
+        }
+        val seedRegister = (instruction as OneRegisterInstruction).registerA
+        // Registers that may hold the seed value on entry to each instruction.
+        val mayHoldSeed = Array(code.size) { mutableSetOf<Int>() }
+        val work = ArrayDeque<Int>()
+        work.add(seedIndex)
+        while (work.isNotEmpty()) {
+            val index = work.removeFirst()
+            val out = mayHoldSeed[index].toMutableSet()
+            val current = code[index]
+            val destination = current.destinationRegisterOrNull()
+            if (index == seedIndex) {
+                out += seedRegister
+            } else if (destination != null && current.opcode != Opcode.CHECK_CAST) {
+                val moveSource = (current as? TwoRegisterInstruction)
+                    ?.takeIf { current.opcode in MOVE_OBJECT_OPCODES }?.registerB
+                if (moveSource == null || moveSource !in mayHoldSeed[index]) {
+                    out -= destination
+                } else {
+                    out += destination
+                }
+                if (current.opcode.setsWideRegister()) out -= destination + 1
+            }
+            successors[index].forEach { successor ->
+                if (mayHoldSeed[successor].addAll(out)) work.add(successor)
+            }
+        }
+        val reachesAcceptedArgument = code.withIndex().any { (index, candidate) ->
+            val reference = candidate.getReference<MethodReference>() ?: return@any false
+            reference.parameterTypes.indices.any { parameterIndex ->
+                val register = candidate.argumentRegister(reference, parameterIndex)
+                accepts(reference, parameterIndex) && register != null && register in mayHoldSeed[index]
+            }
+        }
+        ReplySortingSeed(seedIndex, seedRegister).takeIf { reachesAcceptedArgument }
     }
 }
 
@@ -360,7 +439,8 @@ private object NewXPostDetailReplyRankingModeFingerprint : Fingerprint(
 
 /**
  * Targets the unconditional PostDetail constructor prefetch. Its request is built from the
- * `TimelineRankingMode.Relevance` seed and logged with these two strings.
+ * `TimelineRankingMode.Relevance` seed and logged with these two strings. On 12.51 that seed
+ * is the fallback behind a cached ranking mode; see [enumSeedsWithConditionalOverride].
  */
 private object NewXComposeReplySortingPrefetchFingerprint : Fingerprint(
     definingClass = "Lcom/x/postdetail/",
@@ -629,11 +709,18 @@ val newXDefaultReplySortingPatch =
                 )
             if (prefetchMatch != null) {
                 val prefetchMethod = prefetchMatch.method
+                val isEnumArgument = { reference: MethodReference, parameterIndex: Int ->
+                    reference.parameterTypes[parameterIndex].toString() == enumClass
+                }
+                // Old shape first: the seed reaches the request on every path. 12.51 makes it
+                // the fallback behind a cached ranking mode, which only the may-flow variant
+                // accepts; either way exactly one seed must resolve.
+                val strictSeeds = prefetchMethod.enumSeeds(enumClass, isEnumArgument)
                 val prefetchSeed =
                     requireExactlyOne(
                         label = "NewX Compose reply sorting conversation prefetch seed for $enumClass",
-                        candidates = prefetchMethod.enumSeeds(enumClass) { reference, parameterIndex ->
-                            reference.parameterTypes[parameterIndex].toString() == enumClass
+                        candidates = strictSeeds.ifEmpty {
+                            prefetchMethod.enumSeedsWithConditionalOverride(enumClass, isEnumArgument)
                         },
                     )
                 hooks += PlannedReplySortingHook(prefetchSeed.index) {
