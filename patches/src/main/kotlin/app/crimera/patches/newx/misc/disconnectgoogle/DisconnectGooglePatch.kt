@@ -91,8 +91,8 @@ private object CrashlyticsDataCollectionLogFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf("Z"),
     filters = listOf(
-        string("Crashlytics automatic data collection "),
         string("firebase_crashlytics_collection_enabled manifest flag"),
+        string("Crashlytics automatic data collection "),
     ),
 )
 
