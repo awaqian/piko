@@ -546,14 +546,13 @@ internal fun resolveReplySortingSelectionSite(
             // Older builds keep the selected mode in an instance field; a build can also hold it
             // in a static one, so both put shapes are accepted and the value register is read per
             // shape. 12.51 stores nothing here at all (see [invokeSites]).
-            val valueRegister =
-                if (instruction.opcode == Opcode.IPUT_OBJECT) {
-                    (instruction as? TwoRegisterInstruction)?.registerA
-                } else if (instruction.opcode == Opcode.SPUT_OBJECT) {
-                    (instruction as? OneRegisterInstruction)?.registerA
-                } else {
-                    null
-                } ?: return@mapNotNull null
+            val candidateRegister: Int? =
+                when (instruction.opcode) {
+                    Opcode.IPUT_OBJECT -> (instruction as? TwoRegisterInstruction)?.registerA
+                    Opcode.SPUT_OBJECT -> (instruction as? OneRegisterInstruction)?.registerA
+                    else -> null
+                }
+            val valueRegister = candidateRegister ?: return@mapNotNull null
             val fieldType = instruction.getReference<FieldReference>()?.type
             if (fieldType != OBJECT_DESCRIPTOR && fieldType != enumClass) return@mapNotNull null
             // A store in an unrelated returning arm cannot feed the boundary, so it is not a selection.
@@ -624,7 +623,7 @@ internal fun resolveReplySortingSelectionSite(
                 "static=${AccessFlags.STATIC.isSet(method.accessFlags)} parameterType=$parameterType " +
                 "registers=${implementation.registerCount} selectedRegister=$selectedParameterRegister " +
                 "anchorIndex=$defaultUrtIndex sources=$sources " +
-                "checkCasts=[$castDump] stores=[$storeDump]" +
+                "checkCasts=[$castDump] stores=[$storeDump]",
         )
     }
 
