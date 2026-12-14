@@ -1,3 +1,9 @@
+## [3.14.5](https://github.com/awaqian/piko/compare/v3.14.4...v3.14.5) (2026-12-14)
+
+### 🐛 Bug Fixes
+
+* **Twitter:** keep Firebase ComponentDiscoveryService in Disconnect Google ([869cf8d](https://github.com/awaqian/piko/commit/869cf8da39c47e266c570688ce14c34319a724c6))
+
 ## [3.14.4](https://github.com/awaqian/piko/compare/v3.14.3...v3.14.4) (2026-12-14)
 
 ### 🐛 Bug Fixes
