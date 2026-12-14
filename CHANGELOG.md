@@ -1,3 +1,12 @@
+## [3.14.3](https://github.com/awaqian/piko/compare/v3.14.2...v3.14.3) (2026-12-14)
+
+### 🐛 Bug Fixes
+
+* **Twitter:** Compile reply sorting diagnostics ([f27fa62](https://github.com/awaqian/piko/commit/f27fa62aa81654850a7b4ad5b0e316ed72e5da1a))
+* **Twitter:** Keep Firebase init in Disconnect Google, add crash log patch ([d7c5e7e](https://github.com/awaqian/piko/commit/d7c5e7e2b12f965bdca299e8a8913ecd7849a7a4))
+* **Twitter:** resolve the NewX default reply sorting selection site for X 12.51 ([c4eda0d](https://github.com/awaqian/piko/commit/c4eda0d6d7000cf5107117cc6ac4c55926f8f14e))
+* **Twitter:** resolve the NewX default reply sorting selection site for X 12.51 ([dd4ecd0](https://github.com/awaqian/piko/commit/dd4ecd01cad5ed272ee264d73b50213d3775fc1a))
+
 ## [3.14.2](https://github.com/awaqian/piko/compare/v3.14.1...v3.14.2) (2026-12-14)
 
 ### 🐛 Bug Fixes

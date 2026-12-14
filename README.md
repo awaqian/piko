@@ -71,17 +71,18 @@ To patch with Twitter/X version 11.88 to 12.4, you must include patches from ano
 ## ⚙️ Patch Details
 
 <!-- PATCHES_START -->
-> **[v3.14.2](https://github.com/awaqian/piko/releases/tag/v3.14.2)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;211 patches total
+> **[v3.14.3](https://github.com/awaqian/piko/releases/tag/v3.14.3)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;212 patches total
 <details>
-<summary>📦 NewX&nbsp;&nbsp;•&nbsp;&nbsp;62 patches</summary>
+<summary>📦 NewX&nbsp;&nbsp;•&nbsp;&nbsp;63 patches</summary>
 <br>
 
 | 💊&nbsp;Patch | 📜&nbsp;Description | ⚙️&nbsp;Options |
 |----------|----------------|-----------|
 | [Ambient mode](#ambient-mode) | Soft glow around the video in the X video viewer, using the video's own colours (like Glass Player). Works on its own, without the swipe patch. |  |
 | [Bypass country withheld restrictions](#bypass-country-withheld-restrictions) | Routes X API traffic through an optional in-app SOCKS5/HTTP proxy without a system VPN, falls back to a relay API for withheld TweetTombstone notices, and clears client-side withheld_in_countries metadata. | • Serverless API relay URL (no VPN)<br>• In-app proxy type<br>• Proxy host<br>• Proxy port<br>• Proxy username (optional)<br>• Proxy password (optional)<br>• Proxy X API domains only<br>• Fallback relay for withheld tweets<br>• Fallback API base URL |
+| [Crash log to Download](#crash-log-to-download) | Writes crash stack traces to Download/x-piko-logs/ so errors can be inspected and fixed without logcat. |  |
 | [Disable Play Store updates](#disable-play-store-updates) | Prevents the patched app from being listed in Play Store updates by setting the version code to the maximum allowed. This also allows downgrading an existing app install to an older app version. |  |
-| [Disconnect Google](#disconnect-google) | Cuts X off from Google Play services entirely: removes Firebase, FCM push, Play Integrity, fused location, ads ID and analytics components, and reports Play services as disabled. Push notifications will stop working. |  |
+| [Disconnect Google](#disconnect-google) | Cuts X off from Google Play services entirely: removes FCM push, Play Integrity, fused location, ads ID and analytics components, disables Firebase data collection, and reports Play services as disabled. Push notifications will stop working. |  |
 | [Follow device rotation](#follow-device-rotation) | Fullscreen landscape follows how the phone is held: with the right side of the phone down the video enters reverse landscape, and flipping the phone 180 degrees in fullscreen flips the video with it, both ways. Works together with "Swipe to fullscreen". |  |
 | [Keep audio playing](#keep-audio-playing) | X videos no longer take audio focus from other apps and no longer stop when another app plays audio, so X can play together with music, other players or MixedAudio. |  |
 | [NewX: Browse tweet object](#newx-browse-tweet-object) | Adds a debug option to browse the tweet object in NewX post menus. |  |

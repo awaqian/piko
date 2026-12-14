@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "3.14.2",
+  "version": "3.14.3",
   "patches": [
     {
       "name": "Add ability to copy media link",
@@ -524,6 +524,33 @@
               },
               "isExperimental": false,
               "minSdk": 28,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Crash log to Download",
+      "description": "Writes crash stack traces to Download/x-piko-logs/ so errors can be inspected and fixed without logcat.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": null,
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -1720,7 +1747,7 @@
     },
     {
       "name": "Disconnect Google",
-      "description": "Cuts X off from Google Play services entirely: removes Firebase, FCM push, Play Integrity, fused location, ads ID and analytics components, and reports Play services as disabled. Push notifications will stop working.",
+      "description": "Cuts X off from Google Play services entirely: removes FCM push, Play Integrity, fused location, ads ID and analytics components, disables Firebase data collection, and reports Play services as disabled. Push notifications will stop working.",
       "default": false,
       "category": null,
       "compatiblePackages": [
