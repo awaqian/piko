@@ -1,3 +1,9 @@
+## [3.15.1](https://github.com/awaqian/piko/compare/v3.15.0...v3.15.1) (2026-12-14)
+
+### 🐛 Bug Fixes
+
+* **Twitter:** keep GMS version meta-data so GMS clients do not crash ([2a58f59](https://github.com/awaqian/piko/commit/2a58f5940774950c33a978f18d48e7c6a682df66))
+
 ## [3.15.0](https://github.com/awaqian/piko/compare/v3.14.6...v3.15.0) (2026-12-14)
 
 ### ✨ New Features
