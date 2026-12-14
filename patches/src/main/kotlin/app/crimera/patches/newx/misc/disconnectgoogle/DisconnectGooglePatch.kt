@@ -49,10 +49,30 @@ private fun isKeptFirebaseEntry(tag: String, name: String): Boolean =
         name == "com.x.android.firebase.XFirebaseInitProvider")) ||
         (tag == "service" && name == "com.google.firebase.components.ComponentDiscoveryService") ||
         (tag == "meta-data" && (name.startsWith("com.google.firebase.components:") ||
-            // GMS clients throw GooglePlayServicesMissingManifestValueException
-            // on a handler thread when this meta-data is absent, even though
-            // availability reports SERVICE_DISABLED.
-            name == "com.google.android.gms.version"))
+            // Inert declarations other Google code looks up by name; see
+            // KEPT_GOOGLE_META_DATA.
+            name in KEPT_GOOGLE_META_DATA))
+
+/**
+ * Inert meta-data declarations kept so name lookups do not crash:
+ * - com.google.android.gms.version: GMS clients throw
+ *   GooglePlayServicesMissingManifestValueException on a handler thread
+ *   when absent, even though availability reports SERVICE_DISABLED
+ *   (observed crash on X 12.51).
+ * - The rest are version/flag/class-name declarations read by Ads, Cast,
+ *   Wallet, Play Billing, module-dependency and datatransport discovery
+ *   code. Keeping the declaration does not enable the service: the
+ *   components are removed and Play services reports SERVICE_DISABLED.
+ */
+private val KEPT_GOOGLE_META_DATA = setOf(
+    "com.google.android.gms.version",
+    "com.google.android.gms.ads.APPLICATION_ID",
+    "com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME",
+    "com.google.android.gms.metadata.MODULE_DEPENDENCIES",
+    "com.google.android.gms.wallet.api.enabled",
+    "com.google.android.play.billingclient.version",
+    "backend:com.google.android.datatransport.cct.CctBackendFactory",
+)
 
 private val FIREBASE_DISABLED_META_DATA = mapOf(
     "firebase_data_collection_default_enabled" to "false",
