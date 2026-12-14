@@ -1,3 +1,9 @@
+## [3.15.0](https://github.com/awaqian/piko/compare/v3.14.6...v3.15.0) (2026-12-14)
+
+### ✨ New Features
+
+* **Twitter:** harden Swiss profile leak redirects and add Proton relay toggle ([5566f35](https://github.com/awaqian/piko/commit/5566f35decff3951c742013563c2044cf22d6d2b))
+
 ## [3.14.6](https://github.com/awaqian/piko/compare/v3.14.5...v3.14.6) (2026-12-14)
 
 ### 🐛 Bug Fixes

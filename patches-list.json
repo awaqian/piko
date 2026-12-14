@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "3.14.6",
+  "version": "3.15.0",
   "patches": [
     {
       "name": "Add ability to copy media link",
@@ -5858,7 +5858,7 @@
     },
     {
       "name": "Swiss profile",
-      "description": "Makes X see a Swiss device: SIM and network country ch, operator 22801 Swisscom, a +41 phone number, de-CH locale, Europe/Zurich timezone and Zurich GPS coordinates. Local signals only; the server still sees your IP, so combine with a Swiss/European relay or VPN.",
+      "description": "Makes X see a Swiss device: SIM and network country ch, operator 22801 Swisscom, a +41 phone number, de-CH locale, Europe/Zurich timezone, Zurich GPS coordinates, and an Advanced Piko setting to switch relayed X API traffic onto the Proton Switzerland VPN tunnel.",
       "default": false,
       "category": null,
       "compatiblePackages": [

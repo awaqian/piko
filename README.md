@@ -71,7 +71,7 @@ To patch with Twitter/X version 11.88 to 12.4, you must include patches from ano
 ## ⚙️ Patch Details
 
 <!-- PATCHES_START -->
-> **[v3.14.6](https://github.com/awaqian/piko/releases/tag/v3.14.6)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;212 patches total
+> **[v3.15.0](https://github.com/awaqian/piko/releases/tag/v3.15.0)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;212 patches total
 <details>
 <summary>📦 NewX&nbsp;&nbsp;•&nbsp;&nbsp;63 patches</summary>
 <br>
@@ -140,7 +140,7 @@ To patch with Twitter/X version 11.88 to 12.4, you must include patches from ano
 | [NewX: Unlock downloads](#newx-unlock-downloads) | Unlocks media downloads and offline video saving in NewX. |  |
 | [Swipe Patches settings](#swipe-patches-settings) | Adds a "Swipe Patches" section to Piko's settings (Piko NewX) with a switch for each Swipe Patches feature: swipe to fullscreen, haptic feedback, ambient mode, follow device rotation and keep audio playing. Needs the Piko NewX settings patch in the same build. |  |
 | [Swipe to fullscreen](#swipe-to-fullscreen) | In the video viewer, swipe up to enter fullscreen landscape and swipe down to return to portrait. |  |
-| [Swiss profile](#swiss-profile) | Makes X see a Swiss device: SIM and network country ch, operator 22801 Swisscom, a +41 phone number, de-CH locale, Europe/Zurich timezone and Zurich GPS coordinates. Local signals only; the server still sees your IP, so combine with a Swiss/European relay or VPN. | • Swiss phone number |
+| [Swiss profile](#swiss-profile) | Makes X see a Swiss device: SIM and network country ch, operator 22801 Swisscom, a +41 phone number, de-CH locale, Europe/Zurich timezone, Zurich GPS coordinates, and an Advanced Piko setting to switch relayed X API traffic onto the Proton Switzerland VPN tunnel. | • Swiss phone number |
 
 </details>
 
