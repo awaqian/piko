@@ -1,0 +1,63 @@
+package app.morphe.extension.newx.swissprofile;
+
+import java.io.IOException;
+import java.util.Locale;
+
+import okhttp3.HttpUrl;
+import okhttp3.Interceptor;
+import okhttp3.Request;
+import okhttp3.Response;
+
+/**
+ * OkHttp network interceptor installed on every OkHttpClient built by X when "Swiss profile" is enabled.
+ * <ul>
+ *   <li>When the Bypass withheld relay rewrites api.x.com requests to x-relay-ch and the user enables
+ *       the Piko setting "Swiss Proton VPN relay", injects {@code X-Relay-Mode: proton} so the Worker
+ *       streams the request through the Proton Switzerland tunnel.</li>
+ *   <li>Normalizes {@code x-app-timezone} and {@code X-Device-Accept-Language} headers so Indonesian
+ *       device signals are never sent on the wire.</li>
+ * </ul>
+ */
+public final class SwissNetworkInterceptor implements Interceptor {
+    public static final SwissNetworkInterceptor INSTANCE = new SwissNetworkInterceptor();
+
+    private SwissNetworkInterceptor() {
+    }
+
+    @Override
+    public Response intercept(Chain chain) throws IOException {
+        Request req = chain.request();
+        HttpUrl url = req.url();
+        String host = url != null ? url.host() : null;
+        String relayTarget = req.header("X-Relay-Target-Host");
+        boolean isRelayed = relayTarget != null && !relayTarget.trim().isEmpty();
+        boolean isXHost = host != null && (host.equalsIgnoreCase("x.com") || host.toLowerCase(Locale.ROOT).endsWith(".x.com"));
+
+        if (!isRelayed && !isXHost) {
+            return chain.proceed(req);
+        }
+
+        Request.Builder builder = null;
+
+        if (isRelayed && SwissProfile.isProtonRelayEnabled()) {
+            builder = req.newBuilder().header("X-Relay-Mode", "proton");
+        }
+
+        String appTz = req.header("x-app-timezone");
+        if (appTz != null && !"Europe/Zurich".equals(appTz)) {
+            if (builder == null) builder = req.newBuilder();
+            builder.header("x-app-timezone", "Europe/Zurich");
+        }
+
+        String devLang = req.header("X-Device-Accept-Language");
+        if (devLang != null) {
+            String lower = devLang.trim().toLowerCase(Locale.ROOT);
+            if (lower.startsWith("id") || lower.startsWith("in")) {
+                if (builder == null) builder = req.newBuilder();
+                builder.header("X-Device-Accept-Language", "de-CH,de;q=0.9");
+            }
+        }
+
+        return chain.proceed(builder != null ? builder.build() : req);
+    }
+}
