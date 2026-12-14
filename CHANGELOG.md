@@ -1,3 +1,9 @@
+## [3.14.1](https://github.com/awaqian/piko/compare/v3.14.0...v3.14.1) (2026-12-14)
+
+### 🐛 Bug Fixes
+
+* **Twitter:** Update NewX fingerprints for X 12.51 ([f58eea0](https://github.com/awaqian/piko/commit/f58eea0cc8bb87c466f4a90cbe8a8ef065a77e86))
+
 ## [3.14.0](https://github.com/awaqian/piko/compare/v3.13.0...v3.14.0) (2026-12-13)
 
 ### ✨ New Features
