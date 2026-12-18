@@ -57,9 +57,9 @@ public final class MegaFeatures {
         flags(enabled(id("mega_debug_menu"), false), true,
                 "android_show_debug_menu", "sdk_debugger_enabled",
                 "voice_mode_debug_menu_enabled");
-        // J: Grok auto-translate (server may still refuse).
+        // J: Grok auto-translate (server may still refuse). Post auto-translate
+        // flag is owned by the Translator patch; not duplicated here.
         flags(enabled(id("mega_grok_auto_translate"), false), true,
-                "grok_translations_post_auto_translation_is_enabled",
                 "grok_translations_bio_auto_translation_is_enabled",
                 "grok_translations_community_note_auto_translation_is_enabled",
                 "grok_translations_notification_auto_translation_is_enabled",
@@ -98,7 +98,7 @@ public final class MegaFeatures {
         // B: seen-post store.
         flags(enabled(id("mega_hide_seen"), false), true,
                 "x_android_seen_posts_room_store_enabled");
-        // AA: curated flag presets + paywall/upsell off.
+        // AA: curated flag presets.
         boolean aa = enabled(id("mega_flag_presets"), false);
         flags(aa, true,
                 "video_stitch_enabled", "video_stitch_crop_enabled",
@@ -117,14 +117,8 @@ public final class MegaFeatures {
                 "birdwatch_note_request_mobile_enabled",
                 "xchat_transcribe_voice_message_enabled",
                 "bookmarks_tray_android_enabled");
-        flags(aa, false,
-                "paywall_enabled", "complat_app_open_paywall_bf_channel_enabled",
-                "premium_paywall_on_app_load_journey_enabled",
-                "subscriptions_upsells_drawer_offer_pill_enabled",
-                "subscriptions_upsells_get_verified_drawer_card_enabled",
-                "subscriptions_upsells_home_nav_follow_button_enabled",
-                "subscriptions_upsells_premium_home_nav_enabled",
-                "grok_android_credit_top_up_discount_upsells_enabled");
+        // Paywall/upsell hiding is owned by "Hide premium upsell"; AA does
+        // not duplicate those flags.
     }
 
     /** Install mega interceptors at the front of every OkHttp client. */
