@@ -31,7 +31,7 @@ public final class SwissNetworkInterceptor implements Interceptor {
         String host = url != null ? url.host() : null;
         String relayTarget = req.header("X-Relay-Target-Host");
         boolean isRelayed = relayTarget != null && !relayTarget.trim().isEmpty();
-        boolean isXHost = host != null && (host.equalsIgnoreCase("x.com") || host.toLowerCase(Locale.ROOT).endsWith(".x.com"));
+        boolean isXHost = SwissRelayAllHostsInterceptor.isXHost(host);
 
         if (!isRelayed && !isXHost) {
             return chain.proceed(req);
@@ -39,7 +39,11 @@ public final class SwissNetworkInterceptor implements Interceptor {
 
         Request.Builder builder = null;
 
-        if (isRelayed && SwissProfile.isProtonRelayEnabled()) {
+        if (isRelayed && SwissProfile.isRelayAllHostsEnabled()) {
+            // Selected egress mode: proton = Worker + Proton Swiss,
+            // direct = Worker murni (Cloudflare egress only).
+            builder = req.newBuilder().header("X-Relay-Mode", SwissProfile.relayModeHeader());
+        } else if (isRelayed && SwissProfile.isProtonRelayEnabled()) {
             builder = req.newBuilder().header("X-Relay-Mode", "proton");
         }
 

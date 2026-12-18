@@ -592,5 +592,9 @@
     <string name="piko_newx_bookmark_folders_move_up">Move up</string>
     <string name="piko_newx_bookmark_folders_move_down">Move down</string>
     <string name="piko_newx_swiss_proton_relay_title">Swiss Proton VPN relay</string>
-    <string name="piko_newx_swiss_proton_relay_summary">Route relayed X API requests through the Proton Switzerland VPN tunnel instead of the default Zurich Worker.</string>
+    <string name="piko_newx_swiss_proton_relay_summary">Route already-relayed X API requests through the Proton Switzerland VPN tunnel.</string>
+    <string name="piko_newx_swiss_relay_all_hosts_title">Swiss relay for all X hosts</string>
+    <string name="piko_newx_swiss_relay_all_hosts_summary">Route every X host, including login (jf.x.com), through the relay so your phone IP does not reach X. WebView and Google sign-in are not covered.</string>
+    <string name="piko_newx_swiss_relay_proton_mode_title">Relay mode: Worker + Proton Swiss</string>
+    <string name="piko_newx_swiss_relay_proton_mode_summary">ON: Worker + Proton Swiss (egress via Proton Switzerland). OFF: Worker murni (Cloudflare Worker egress only, no Proton). All X hosts including login stay relayed in both modes.</string>
 </resources>

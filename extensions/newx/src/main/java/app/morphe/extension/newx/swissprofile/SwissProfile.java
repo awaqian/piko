@@ -34,6 +34,8 @@ public final class SwissProfile {
     private SwissProfile() { }
 
     public static final String PROTON_RELAY_SETTING_ID = "newx.advanced.swiss_proton_relay";
+    public static final String RELAY_ALL_HOSTS_SETTING_ID = "newx.advanced.swiss_relay_all_hosts";
+    public static final String RELAY_PROTON_MODE_SETTING_ID = "newx.advanced.swiss_relay_proton_mode";
 
     private static final String COUNTRY_ISO = "ch";
     private static final String OPERATOR_NUMERIC = "22801"; // MCC 228 + MNC 01 (Swisscom)
@@ -63,18 +65,69 @@ public final class SwissProfile {
         }
     }
 
+    /**
+     * Relay every X host (login included) through the Swiss relay. Defaults to
+     * true under its own setting id so a stored false for the older
+     * proton-only toggle cannot silently disable it.
+     */
+    public static boolean isRelayAllHostsEnabled() {
+        try {
+            return SettingsRegistry.getBooleanOrDefault(RELAY_ALL_HOSTS_SETTING_ID, true);
+        } catch (RuntimeException ignored) {
+            return true;
+        }
+    }
+
+    /**
+     * Relay egress mode toggle: ON (default) = Worker + Proton Swiss,
+     * OFF = Worker murni (Cloudflare Worker direct egress, no Proton).
+     * All X hosts stay relayed in both modes; only the egress changes.
+     */
+    public static boolean isWorkerProtonModeEnabled() {
+        try {
+            return SettingsRegistry.getBooleanOrDefault(RELAY_PROTON_MODE_SETTING_ID, true);
+        } catch (RuntimeException ignored) {
+            return true;
+        }
+    }
+
+    /** X-Relay-Mode header value for the selected relay egress mode. */
+    public static String relayModeHeader() {
+        return isWorkerProtonModeEnabled() ? "proton" : "direct";
+    }
+
     public static void configureOkHttpBuilder(OkHttpClient.Builder builder) {
         if (builder == null) return;
         try {
-            List<Interceptor> existing = builder.networkInterceptors();
-            if (existing != null) {
-                for (Interceptor interceptor : existing) {
-                    if (interceptor instanceof SwissNetworkInterceptor) {
-                        return;
+            List<Interceptor> application = builder.interceptors();
+            boolean hasRelayAllHosts = false;
+            if (application != null) {
+                for (Interceptor interceptor : application) {
+                    if (interceptor instanceof SwissRelayAllHostsInterceptor) {
+                        hasRelayAllHosts = true;
+                        break;
                     }
                 }
             }
-            builder.addNetworkInterceptor(SwissNetworkInterceptor.INSTANCE);
+            if (!hasRelayAllHosts && application != null) {
+                // Application interceptor at the front: host rewrite must run
+                // before any other interceptor sees the original X URL.
+                application.add(0, SwissRelayAllHostsInterceptor.INSTANCE);
+            }
+
+            List<Interceptor> network = builder.networkInterceptors();
+            boolean hasNetwork = false;
+            if (network != null) {
+                for (Interceptor interceptor : network) {
+                    if (interceptor instanceof SwissNetworkInterceptor) {
+                        hasNetwork = true;
+                        break;
+                    }
+                }
+            }
+            if (!hasNetwork) {
+                builder.addNetworkInterceptor(SwissNetworkInterceptor.INSTANCE);
+            }
         } catch (Throwable ignored) {
         }
     }

@@ -264,7 +264,8 @@ val swissProfilePatch = patch(
     name = "Swiss profile",
     description = "Makes X see a Swiss device: SIM and network country ch, operator 22801 Swisscom, " +
         "a +41 phone number, de-CH locale, Europe/Zurich timezone, Zurich GPS coordinates, and " +
-        "an Advanced Piko setting to switch relayed X API traffic onto the Proton Switzerland VPN tunnel.",
+        "and Advanced Piko settings to relay every X host, login onboarding included, " +
+        "through the Proton Switzerland VPN tunnel so the phone IP never reaches X on OkHttp paths.",
     default = false,
 ) {
     unsupportedOnMount(default = false)
@@ -275,10 +276,19 @@ val swissProfilePatch = patch(
     newXSettings {
         category(Categories.ADVANCED) {
             toggle(
-                id = "newx.advanced.swiss_proton_relay",
-                strings = settingStrings("piko_newx_swiss_proton_relay"),
+                id = "newx.advanced.swiss_relay_all_hosts",
+                strings = settingStrings("piko_newx_swiss_relay_all_hosts"),
                 order = 650,
-                defaultValue = false,
+                defaultValue = true,
+                rebootApp = false,
+            )
+            // Relay egress mode: ON = Worker + Proton Swiss (default),
+            // OFF = Worker murni (Cloudflare Worker direct egress).
+            toggle(
+                id = "newx.advanced.swiss_relay_proton_mode",
+                strings = settingStrings("piko_newx_swiss_relay_proton_mode"),
+                order = 651,
+                defaultValue = true,
                 rebootApp = false,
             )
         }
