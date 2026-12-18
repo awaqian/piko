@@ -116,10 +116,10 @@ public final class MegaMedia {
     private static final String TAG = "piko-mega";
 
     // Setting IDs (registered by the settings patch; defaults are all false).
-    public static final String SETTING_GROUP_MEDIA_HARVEST = "mega_group_media_harvest"; // P
-    public static final String SETTING_BULK_DOWNLOAD_EXPORT = "mega_bulk_download_export"; // U
-    public static final String SETTING_MEDIA_VAULT_EXIF = "mega_media_vault_exif"; // V
-    public static final String SETTING_OFFLINE_TEXT_ONLY = "mega_offline_text_only"; // W
+    public static final String SETTING_GROUP_MEDIA_HARVEST = "newx.advanced.mega_group_media_harvest"; // P
+    public static final String SETTING_BULK_DOWNLOAD_EXPORT = "newx.advanced.mega_bulk_download_export"; // U
+    public static final String SETTING_MEDIA_VAULT_EXIF = "newx.advanced.mega_media_vault_exif"; // V
+    public static final String SETTING_OFFLINE_TEXT_ONLY = "newx.advanced.mega_offline_text_only"; // W
 
     private static final String PREFS_NAME = "piko_mega_media";
     private static final String PREFS_KEY_CAPTURED = "captured_media_json";
