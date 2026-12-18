@@ -1,0 +1,148 @@
+package app.morphe.extension.newx.mega;
+
+import java.util.List;
+
+import app.morphe.extension.crimera.settings.SettingsRegistry;
+import app.morphe.extension.newx.featureswitches.FeatureSwitchStore;
+import okhttp3.Interceptor;
+import okhttp3.OkHttpClient;
+
+/**
+ * Coordinator for the RE feature pack (letters A-AD from the 2026-12-18
+ * reverse-engineering reports). Flag presets are registered at app start
+ * from the Advanced Piko toggles, so flag features need an app restart;
+ * interceptor features read their toggle per request.
+ */
+public final class MegaFeatures {
+    private MegaFeatures() { }
+
+    private static boolean initialized;
+
+    public static boolean enabled(String id, boolean defaultValue) {
+        try {
+            return SettingsRegistry.getBooleanOrDefault(id, defaultValue);
+        } catch (RuntimeException ignored) {
+            return defaultValue;
+        }
+    }
+
+    private static String id(String suffix) {
+        return "newx.advanced." + suffix;
+    }
+
+    private static void flag(String name, boolean value) {
+        try {
+            FeatureSwitchStore.registerPatchOverride(name, value);
+        } catch (Throwable ignored) {
+            // Conflicting override from another patch: user override wins anyway.
+        }
+    }
+
+    private static void flags(boolean on, boolean value, String... names) {
+        if (!on) return;
+        for (String name : names) flag(name, value);
+    }
+
+    public static synchronized void init() {
+        if (initialized) return;
+        initialized = true;
+        try {
+            MegaPrivacy.init();
+        } catch (Throwable ignored) { }
+        try {
+            MegaLocal.init();
+        } catch (Throwable ignored) { }
+
+        // G: debug UI only, never internal endpoints.
+        flags(enabled(id("mega_debug_menu"), false), true,
+                "android_show_debug_menu", "sdk_debugger_enabled",
+                "voice_mode_debug_menu_enabled");
+        // J: Grok auto-translate (server may still refuse).
+        flags(enabled(id("mega_grok_auto_translate"), false), true,
+                "grok_translations_post_auto_translation_is_enabled",
+                "grok_translations_bio_auto_translation_is_enabled",
+                "grok_translations_community_note_auto_translation_is_enabled",
+                "grok_translations_notification_auto_translation_is_enabled",
+                "grok_translations_poll_auto_translation_is_enabled",
+                "user_auto_translate_language_enabled");
+        // K: Grok Imagine entry points (quota server-checked).
+        flags(enabled(id("mega_grok_imagine"), false), true,
+                "grok_android_imagine_edit_image", "grok_android_imagine_make_video",
+                "grok_android_imagine_cta_enabled", "grok_android_imagine_create_your_own_enabled",
+                "imagine_precise_edit_enabled", "imagine_video_audio_enabled");
+        // L: Spaces captions / live chat / clipping.
+        flags(enabled(id("mega_spaces_extras"), false), true,
+                "x_lite_spaces_captions_enabled", "spaces_captions_enabled",
+                "broadcast_captions_enabled", "spaces_live_chat_enabled",
+                "broadcast_live_chat_enabled", "live_clipping_crop_enabled",
+                "video_clipping_composer_entry_enabled",
+                "android_video_clipping_live_replay_enabled");
+        // M: XChat extras.
+        flags(enabled(id("mega_xchat_extras"), false), true,
+                "xchat_chat_themes_enabled", "xchat_message_selection_enabled",
+                "xchat_message_date_tap_enabled", "xchat_forward_sheet_v2_enabled",
+                "xchat_unified_typeahead_enabled", "xchat_ask_grok_enabled",
+                "xchat_meet_link_enabled", "xchat_conversation_details_media_tabs_enabled");
+        // N: big-picture notifications (needs FCM; conflicts with Disconnect Google).
+        flags(enabled(id("mega_big_picture_notifications"), false), true,
+                "x_lite_notifications_push_post_media_big_picture_enabled",
+                "x_lite_notifications_push_picture_backfill_enabled");
+        // O: sports hubs (content may be region gated).
+        flags(enabled(id("mega_sports_hubs"), false), true,
+                "android_x_lite_f1_hub_enabled", "android_explore_settings_sports_enabled",
+                "x_sports_dash_item_enabled", "x_sports_mlb_gameday_enabled",
+                "x_sports_nba_game_starters_enabled", "x_sports_f1_game_background_poll_interval_seconds");
+        // D: highest quality + 4K upload flag.
+        flags(enabled(id("mega_video_quality_4k"), false), true,
+                "media_upload_xlite_4k_enabled", "video_resolution_1080p");
+        // B: seen-post store.
+        flags(enabled(id("mega_hide_seen"), false), true,
+                "x_android_seen_posts_room_store_enabled");
+        // AA: curated flag presets + paywall/upsell off.
+        boolean aa = enabled(id("mega_flag_presets"), false);
+        flags(aa, true,
+                "video_stitch_enabled", "video_stitch_crop_enabled",
+                "video_stitch_music_enabled", "video_stitch_music_save_enabled",
+                "video_stitch_quick_edit_enabled", "video_stitch_transitions_enabled",
+                "video_stitch_voiceover_enabled", "video_stitch_copy_trimmed_clips_enabled",
+                "android_cashtags_composer_attachment_enabled",
+                "android_cashtags_composer_typeahead_enabled",
+                "android_cashtags_open_chart_sheet_enabled",
+                "android_cashtags_search_typeahead_enabled",
+                "grok_android_native_experience_enabled",
+                "grok_android_native_experience_chat_history_enabled",
+                "grok_android_native_experience_tray_enabled",
+                "grok_android_native_experience_voice_mode_enabled",
+                "birdwatch_consumption_enabled", "birdwatch_contribution_enabled",
+                "birdwatch_note_request_mobile_enabled",
+                "xchat_transcribe_voice_message_enabled",
+                "bookmarks_tray_android_enabled");
+        flags(aa, false,
+                "paywall_enabled", "complat_app_open_paywall_bf_channel_enabled",
+                "premium_paywall_on_app_load_journey_enabled",
+                "subscriptions_upsells_drawer_offer_pill_enabled",
+                "subscriptions_upsells_get_verified_drawer_card_enabled",
+                "subscriptions_upsells_home_nav_follow_button_enabled",
+                "subscriptions_upsells_premium_home_nav_enabled",
+                "grok_android_credit_top_up_discount_upsells_enabled");
+    }
+
+    /** Install mega interceptors at the front of every OkHttp client. */
+    public static void configureOkHttpBuilder(OkHttpClient.Builder builder) {
+        if (builder == null) return;
+        try {
+            List<Interceptor> application = builder.interceptors();
+            if (application == null) return;
+            addOnce(application, MegaPrivacy.INTERCEPTOR);
+            addOnce(application, MegaMedia.INTERCEPTOR);
+            addOnce(application, MegaLocal.INTERCEPTOR);
+        } catch (Throwable ignored) { }
+    }
+
+    private static void addOnce(List<Interceptor> list, Interceptor interceptor) {
+        for (Interceptor existing : list) {
+            if (existing == interceptor) return;
+        }
+        list.add(interceptor);
+    }
+}

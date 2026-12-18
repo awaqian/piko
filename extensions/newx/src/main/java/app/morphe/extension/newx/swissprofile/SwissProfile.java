@@ -134,6 +134,11 @@ public final class SwissProfile {
 
     /** Patched by the "Swiss profile" patch option. */
     public static String getPhoneNumber() {
+        // Q: per-install unique Swiss number instead of one constant for all installs.
+        try {
+            String unique = app.morphe.extension.newx.mega.MegaPrivacy.uniquePhone();
+            if (unique != null && !unique.isEmpty()) return unique;
+        } catch (Throwable ignored) { }
         return "+41791234567";
     }
 
@@ -162,7 +167,13 @@ public final class SwissProfile {
     public static String getMccString(SubscriptionInfo info) { return "228"; }
     public static String getMncString(SubscriptionInfo info) { return "01"; }
     public static int getCarrierId(SubscriptionInfo info) { return SWISSCOM_CARRIER_ID; }
-    public static String getIccId(SubscriptionInfo info) { return SWISSCOM_ICCID; }
+    public static String getIccId(SubscriptionInfo info) {
+        try {
+            String unique = app.morphe.extension.newx.mega.MegaPrivacy.uniqueIccid();
+            if (unique != null && !unique.isEmpty()) return unique;
+        } catch (Throwable ignored) { }
+        return SWISSCOM_ICCID;
+    }
     public static int getDataRoaming(SubscriptionInfo info) { return 0; }
 
     // Locale / ICU / Configuration (static originals have no receiver)
@@ -212,8 +223,14 @@ public final class SwissProfile {
     }
 
     // Location & Address
-    public static double getLatitude(Location location) { return LATITUDE; }
-    public static double getLongitude(Location location) { return LONGITUDE; }
+    public static double getLatitude(Location location) {
+        try { return app.morphe.extension.newx.mega.MegaPrivacy.uniqueCoords()[0]; }
+        catch (Throwable ignored) { return LATITUDE; }
+    }
+    public static double getLongitude(Location location) {
+        try { return app.morphe.extension.newx.mega.MegaPrivacy.uniqueCoords()[1]; }
+        catch (Throwable ignored) { return LONGITUDE; }
+    }
     public static float getAccuracy(Location location) { return ACCURACY; }
     public static boolean isFromMockProvider(Location location) { return false; }
     public static boolean isMock(Location location) { return false; }
