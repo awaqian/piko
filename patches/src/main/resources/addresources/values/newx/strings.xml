@@ -596,7 +596,7 @@
     <string name="piko_newx_swiss_relay_all_hosts_title">Swiss relay for all X hosts</string>
     <string name="piko_newx_swiss_relay_all_hosts_summary">Route every X host, including login (jf.x.com), through the relay so your phone IP does not reach X. WebView and Google sign-in are not covered.</string>
     <string name="piko_newx_swiss_relay_proton_mode_title">Relay mode: Worker + Proton Swiss</string>
-    <string name="piko_newx_swiss_relay_proton_mode_summary">ON: Worker + Proton Swiss (egress via Proton Switzerland). OFF: Worker murni (Cloudflare Worker egress only, no Proton). All X hosts including login stay relayed in both modes.</string>
+    <string name="piko_newx_swiss_relay_proton_mode_summary">OFF (default): Worker murni (Cloudflare Worker egress only, no Proton). ON: Worker + Proton Swiss (egress via Proton Switzerland). All X hosts including login stay relayed in both modes.</string>
     <string name="piko_newx_mega_swiss_privacy_title">Swiss privacy total (Q)</string>
     <string name="piko_newx_mega_swiss_privacy_summary">Block installed-apps upload and third-party hosts, normalize language/device headers, strip ad ID. Restart app after changing.</string>
     <string name="piko_newx_mega_webview_swiss_title">Swiss WebView cage (R)</string>

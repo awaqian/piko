@@ -14,11 +14,12 @@ import okhttp3.Response;
  * through the Swiss relay instead of only the API hosts the Bypass withheld
  * patch rewrites. Requests are rewritten to the path-encoded relay form
  * {@code https://x-relay-ch.goldss1.workers.dev/__relay/<original-host>/<path>}
- * with {@code X-Relay-Mode: proton} (Worker + Proton Swiss, default) or
- * {@code X-Relay-Mode: direct} (Worker murni, Cloudflare egress only) per
+ * with {@code X-Relay-Mode: direct} (Worker murni, Cloudflare egress only,
+ * default, no Proton) or {@code X-Relay-Mode: proton} (Worker + Proton
+ * Swiss, explicit opt-in only) per
  * the relay mode toggle, so the phone IP never reaches X on OkHttp paths.
  *
- * <p>Already-relayed requests (Bypass withheld) only get the proton mode
+ * <p>Already-relayed requests (Bypass withheld) only get the selected mode
  * header ensured. Absolute redirect {@code Location} headers pointing at X
  * hosts are rewritten onto the relay as a second layer; the Worker does the
  * same for redirects OkHttp follows internally.

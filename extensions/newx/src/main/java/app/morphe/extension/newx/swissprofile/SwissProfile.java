@@ -33,9 +33,9 @@ import okhttp3.OkHttpClient;
 public final class SwissProfile {
     private SwissProfile() { }
 
-    public static final String PROTON_RELAY_SETTING_ID = "newx.advanced.swiss_proton_relay";
+    public static final String PROTON_RELAY_SETTING_ID = "newx.advanced.swiss_proton_relay_v2";
     public static final String RELAY_ALL_HOSTS_SETTING_ID = "newx.advanced.swiss_relay_all_hosts";
-    public static final String RELAY_PROTON_MODE_SETTING_ID = "newx.advanced.swiss_relay_proton_mode";
+    public static final String RELAY_PROTON_MODE_SETTING_ID = "newx.advanced.swiss_relay_proton_mode_v2";
 
     private static final String COUNTRY_ISO = "ch";
     private static final String OPERATOR_NUMERIC = "22801"; // MCC 228 + MNC 01 (Swisscom)
@@ -79,15 +79,16 @@ public final class SwissProfile {
     }
 
     /**
-     * Relay egress mode toggle: ON (default) = Worker + Proton Swiss,
-     * OFF = Worker murni (Cloudflare Worker direct egress, no Proton).
+     * Relay egress mode toggle: OFF (default) = Worker murni
+     * (Cloudflare Worker direct egress, no Proton),
+     * ON = Worker + Proton Swiss (explicit opt-in only).
      * All X hosts stay relayed in both modes; only the egress changes.
      */
     public static boolean isWorkerProtonModeEnabled() {
         try {
-            return SettingsRegistry.getBooleanOrDefault(RELAY_PROTON_MODE_SETTING_ID, true);
+            return SettingsRegistry.getBooleanOrDefault(RELAY_PROTON_MODE_SETTING_ID, false);
         } catch (RuntimeException ignored) {
-            return true;
+            return false;
         }
     }
 

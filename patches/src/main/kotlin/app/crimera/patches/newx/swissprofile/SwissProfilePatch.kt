@@ -265,7 +265,7 @@ val swissProfilePatch = patch(
     description = "Makes X see a Swiss device: SIM and network country ch, operator 22801 Swisscom, " +
         "a +41 phone number, de-CH locale, Europe/Zurich timezone, Zurich GPS coordinates, and " +
         "and Advanced Piko settings to relay every X host, login onboarding included, " +
-        "through the Proton Switzerland VPN tunnel so the phone IP never reaches X on OkHttp paths.",
+        "through the Worker relay (Worker murni by default, no Proton) so the phone IP never reaches X on OkHttp paths.",
     default = false,
 ) {
     unsupportedOnMount(default = false)
@@ -282,13 +282,15 @@ val swissProfilePatch = patch(
                 defaultValue = true,
                 rebootApp = false,
             )
-            // Relay egress mode: ON = Worker + Proton Swiss (default),
-            // OFF = Worker murni (Cloudflare Worker direct egress).
+            // Relay egress mode: OFF = Worker murni (default, no Proton),
+            // ON = Worker + Proton Swiss (explicit opt-in only).
+            // Setting id bumped to _v2 so a stored ON from older builds
+            // cannot keep Proton on after the default flipped.
             toggle(
-                id = "newx.advanced.swiss_relay_proton_mode",
+                id = "newx.advanced.swiss_relay_proton_mode_v2",
                 strings = settingStrings("piko_newx_swiss_relay_proton_mode"),
                 order = 651,
-                defaultValue = true,
+                defaultValue = false,
                 rebootApp = false,
             )
         }
@@ -316,7 +318,7 @@ val swissProfilePatch = patch(
         }
 
         // Install SwissNetworkInterceptor on every OkHttpClient so the user can switch
-        // between default Worker and Proton CH relay live from Piko Settings.
+        // between Worker murni (default) and Proton CH relay live from Piko Settings.
         OkHttpBuilderBuildFingerprint.methodOrNull?.addInstructions(
             0,
             "invoke-static { p0 }, $EXTENSION_CLASS->configureOkHttpBuilder(Lokhttp3/OkHttpClient\$Builder;)V",

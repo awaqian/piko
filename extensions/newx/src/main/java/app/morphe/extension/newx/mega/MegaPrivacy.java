@@ -624,7 +624,7 @@ public final class MegaPrivacy {
                 try {
                     outgoingHeaders.put("X-Relay-Mode", SwissProfile.relayModeHeader());
                 } catch (Throwable ignored) {
-                    outgoingHeaders.put("X-Relay-Mode", "proton");
+                    outgoingHeaders.put("X-Relay-Mode", "direct");
                 }
                 recordLeak("webview-relayed-x-host", host);
                 loadPlain(webView, relayUrl, outgoingHeaders);
@@ -655,8 +655,14 @@ public final class MegaPrivacy {
             Uri uri = Uri.parse(url);
             String path = uri.getEncodedPath();
             if (path == null || path.isEmpty()) path = "/";
+            // Explicit mode prefix: /direct = Worker murni (default, no
+            // Proton), /proton only on explicit opt-in.
+            String modePrefix = "/direct";
+            try {
+                modePrefix = "proton".equals(SwissProfile.relayModeHeader()) ? "/proton" : "/direct";
+            } catch (Throwable ignored) { }
             StringBuilder out = new StringBuilder("https://")
-                    .append(RELAY_HOST).append("/__relay/").append(host).append(path);
+                    .append(RELAY_HOST).append(modePrefix).append("/__relay/").append(host).append(path);
             String query = uri.getEncodedQuery();
             if (query != null && !query.isEmpty()) out.append('?').append(query);
             String fragment = uri.getEncodedFragment();
