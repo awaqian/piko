@@ -698,6 +698,13 @@ public final class MegaLocal {
         public List<String> threadParts(int maxChars) {
             return splitThread(text, maxChars);
         }
+
+        @Override
+        public String toString() {
+            String preview = text == null ? "" : text.replace('\n', ' ').trim();
+            if (preview.length() > 80) preview = preview.substring(0, 80) + "...";
+            return id + ": " + preview;
+        }
     }
 
     private static final String KEY_DRAFTS = "mega_scheduled_drafts";
@@ -1086,6 +1093,11 @@ public final class MegaLocal {
             this.latitude = latitude;
             this.longitude = longitude;
             this.operator = operator;
+        }
+
+        @Override
+        public String toString() {
+            return label + " (" + city + ", " + operator + ")";
         }
     }
 

@@ -193,6 +193,56 @@ val megaFeaturePackPatch = patch(
                 handlerClassDescriptor =
                     "${MEGA_PACKAGE}MegaReportActions\$VisibilityReportAction;",
             )
+            // Additional Mega entry points (orders 741-748) wiring previously
+            // uncalled helpers in MegaPrivacy, MegaMedia, and MegaLocal.
+            action(
+                id = "newx.advanced.mega_clear_relay_leak_log",
+                strings = settingStrings("piko_newx_mega_clear_relay_leak_log"),
+                order = 741,
+                handlerClassDescriptor = "${MEGA_PACKAGE}MegaLocalActions\$ClearLeakLogAction;",
+            )
+            action(
+                id = "newx.advanced.mega_sealed_manifest_export",
+                strings = settingStrings("piko_newx_mega_sealed_manifest_export"),
+                order = 742,
+                handlerClassDescriptor = "${MEGA_PACKAGE}MegaLocalActions\$SealedManifestAction;",
+            )
+            action(
+                id = "newx.advanced.mega_vault_list",
+                strings = settingStrings("piko_newx_mega_vault_list"),
+                order = 743,
+                handlerClassDescriptor = "${MEGA_PACKAGE}MegaLocalActions\$VaultListAction;",
+            )
+            action(
+                id = "newx.advanced.mega_thread_splitter",
+                strings = settingStrings("piko_newx_mega_thread_splitter"),
+                order = 744,
+                handlerClassDescriptor = "${MEGA_PACKAGE}MegaLocalActions\$ThreadSplitterAction;",
+            )
+            action(
+                id = "newx.advanced.mega_regex_filter_manage",
+                strings = settingStrings("piko_newx_mega_regex_filter_manage"),
+                order = 745,
+                handlerClassDescriptor = "${MEGA_PACKAGE}MegaLocalActions\$RegexFilterManageAction;",
+            )
+            action(
+                id = "newx.advanced.mega_local_backup_export",
+                strings = settingStrings("piko_newx_mega_local_backup_export"),
+                order = 746,
+                handlerClassDescriptor = "${MEGA_PACKAGE}MegaLocalActions\$BackupExportAction;",
+            )
+            action(
+                id = "newx.advanced.mega_local_backup_import",
+                strings = settingStrings("piko_newx_mega_local_backup_import"),
+                order = 747,
+                handlerClassDescriptor = "${MEGA_PACKAGE}MegaLocalActions\$BackupImportAction;",
+            )
+            action(
+                id = "newx.advanced.mega_multi_account_vault_manage",
+                strings = settingStrings("piko_newx_mega_multi_account_vault_manage"),
+                order = 748,
+                handlerClassDescriptor = "${MEGA_PACKAGE}MegaLocalActions\$AccountVaultManageAction;",
+            )
             // X 12.53 flag presets, after the 731-734 entry actions.
             MEGA_1253_TOGGLES.forEachIndexed { index, mega ->
                 toggle(
@@ -216,7 +266,7 @@ val megaFeaturePackPatch = patch(
         }
 
         // Mega interceptors on every OkHttp client.
-        MegaOkHttpBuilderBuildFingerprint.methodOrNull?.addInstructions(
+        MegaOkHttpBuilderBuildFingerprint.method.addInstructions(
             0,
             "invoke-static { p0 }, $MEGA_FEATURES->configureOkHttpBuilder(Lokhttp3/OkHttpClient\$Builder;)V",
         )

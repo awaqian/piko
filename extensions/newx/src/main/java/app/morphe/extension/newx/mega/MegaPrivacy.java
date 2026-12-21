@@ -297,7 +297,7 @@ public final class MegaPrivacy {
     private static final Deque<String> LEAK_LOG = new ArrayDeque<>();
 
     /** Records one leak/block event. Host and action only; never URLs or values. */
-    private static void recordLeak(String action, String host) {
+    public static void recordLeak(String action, String host) {
         try {
             String line = System.currentTimeMillis() + " " + action + " " + lowerHost(host);
             synchronized (LEAK_LOG) {
@@ -377,9 +377,16 @@ public final class MegaPrivacy {
             boolean relayHost = isRelayHost(host);
             boolean mediaHost = isMediaHost(host);
 
-            // 3) S kill-switch: an X host that reached here was not relayed.
-            //    Kill-switch wins over split-tunnel.
-            if (killSwitch && xHost && !relayHost) {
+            // 3) S kill-switch: because MegaPrivacy runs BEFORE
+            //    SwissRelayAllHostsInterceptor (so X auth runs before URL
+            //    rewrite), only fail closed here when relay-all-hosts is OFF.
+            //    When relay-all-hosts is ON, SwissNetworkInterceptor enforces
+            //    the real kill-switch at the network layer AFTER the relay.
+            boolean relayAllOn = false;
+            try {
+                relayAllOn = SwissProfile.isRelayAllHostsEnabled();
+            } catch (Throwable ignored) { }
+            if (killSwitch && xHost && !relayHost && !relayAllOn) {
                 recordLeak("killswitch-direct-x-host", host);
                 return synthetic(req, 503, "Service Unavailable",
                         "{\"error\":\"piko relay kill-switch: direct X host blocked\"}",
@@ -428,9 +435,9 @@ public final class MegaPrivacy {
 
                 if (markSplit) {
                     recordLeak("split-direct-media", host);
-                } else if (xHost && !relayHost) {
-                    // Reached the network layer as a direct X host: a leak
-                    // unless the coordinator installed us before the relay.
+                } else if (xHost && !relayHost && !relayAllOn) {
+                    // Only log here when relay-all-hosts is OFF; otherwise the
+                    // relay interceptor runs after us and rewrites the host.
                     recordLeak("direct-x-host", host);
                 }
             } catch (Throwable ignored) {
@@ -534,6 +541,15 @@ public final class MegaPrivacy {
      * navigation; the coordinator should also call this from a
      * {@code WebViewClient.onPageStarted} hook for full coverage. Idempotent.
      */
+    /** Call from WebViewClient.onPageStarted so the Swiss JS shim survives navigation. */
+    public static void onPageStarted(WebView webView, String url) {
+        if (webView == null || !isWebViewSwissEnabled()) return;
+        try {
+            captureContext(webView.getContext());
+        } catch (Throwable ignored) { }
+        injectSwissJs(webView);
+    }
+
     public static void injectSwissJs(WebView webView) {
         if (webView == null || !isWebViewSwissEnabled()) return;
         try {

@@ -3,10 +3,14 @@ package app.morphe.extension.newx.swissprofile;
 import java.io.IOException;
 import java.util.Locale;
 
+import app.morphe.extension.newx.mega.MegaPrivacy;
 import okhttp3.HttpUrl;
 import okhttp3.Interceptor;
+import okhttp3.MediaType;
+import okhttp3.Protocol;
 import okhttp3.Request;
 import okhttp3.Response;
+import okhttp3.ResponseBody;
 
 /**
  * OkHttp network interceptor installed on every OkHttpClient built by X when "Swiss profile" is enabled.
@@ -35,6 +39,30 @@ public final class SwissNetworkInterceptor implements Interceptor {
 
         if (!isRelayed && !isXHost) {
             return chain.proceed(req);
+        }
+
+        // Real network-layer kill-switch (runs AFTER SwissRelayAllHostsInterceptor):
+        // if an X host still reaches the wire unrelayed (and is not explicitly
+        // marked split-tunnel direct), block it with 503 and log the leak.
+        if (isXHost && !isRelayed && !MegaPrivacy.isRelayHost(host)
+                && req.header(MegaPrivacy.SPLIT_DIRECT_HEADER) == null) {
+            boolean killOn = false;
+            try {
+                killOn = MegaPrivacy.isRelayKillSwitchEnabled();
+            } catch (Throwable ignored) { }
+            if (killOn) {
+                MegaPrivacy.recordLeak("killswitch-network-direct-x-host", host);
+                return new Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(503)
+                        .message("Service Unavailable")
+                        .body(ResponseBody.create(
+                                "{\"error\":\"piko relay kill-switch: direct X host blocked at network layer\"}",
+                                MediaType.get("application/json")))
+                        .build();
+            }
+            MegaPrivacy.recordLeak("network-direct-x-host", host);
         }
 
         Request.Builder builder = null;

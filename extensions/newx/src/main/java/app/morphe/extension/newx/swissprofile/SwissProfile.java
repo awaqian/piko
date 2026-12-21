@@ -58,11 +58,9 @@ public final class SwissProfile {
     }
 
     public static boolean isProtonRelayEnabled() {
-        try {
-            return SettingsRegistry.getBooleanOrDefault(PROTON_RELAY_SETTING_ID, false);
-        } catch (RuntimeException ignored) {
-            return false;
-        }
+        // Legacy id PROTON_RELAY_SETTING_ID is no longer registered in UI;
+        // follow the active Proton mode toggle so behavior matches Settings.
+        return isWorkerProtonModeEnabled();
     }
 
     /**
@@ -237,8 +235,17 @@ public final class SwissProfile {
 
     public static Location getLastKnownLocation(android.location.LocationManager manager, String provider) {
         Location location = new Location(provider != null ? provider : "gps");
-        location.setLatitude(LATITUDE);
-        location.setLongitude(LONGITUDE);
+        double lat = LATITUDE;
+        double lon = LONGITUDE;
+        try {
+            double[] coords = app.morphe.extension.newx.mega.MegaPrivacy.uniqueCoords();
+            if (coords != null && coords.length == 2) {
+                lat = coords[0];
+                lon = coords[1];
+            }
+        } catch (Throwable ignored) { }
+        location.setLatitude(lat);
+        location.setLongitude(lon);
         location.setAccuracy(ACCURACY);
         location.setTime(System.currentTimeMillis());
         location.setElapsedRealtimeNanos(SystemClock.elapsedRealtimeNanos());

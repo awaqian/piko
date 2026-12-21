@@ -1,6 +1,7 @@
 package app.crimera.patches.newx.misc.crashlog
 
 import app.crimera.patches.newx.misc.extension.newXExtensionPatch
+import app.crimera.patches.newx.misc.extension.newXInitHook
 import app.crimera.patches.newx.utils.Constants.COMPATIBILITY_NEW_X
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
@@ -28,10 +29,12 @@ val crashLogPatch = patch(
         // Install the handler before anything else in Application.onCreate
         // runs, so even launch crashes are captured. p0 is the application.
         // If the class is renamed in some version, skip gracefully.
-        XApplicationOnCreateFingerprint.methodOrNull?.addInstructions(
+        val target = XApplicationOnCreateFingerprint.methodOrNull
+            ?: newXInitHook.fingerprint.method
+        target.addInstructions(
             0,
             "invoke-static { p0 }, " +
                 "Lapp/morphe/extension/newx/crashlog/CrashLogger;->install(Landroid/content/Context;)V",
-        ) ?: println("Crash log to Download: XApplication.onCreate not found, skipping")
+        )
     }
 }

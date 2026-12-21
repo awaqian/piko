@@ -679,4 +679,20 @@
     <string name="piko_newx_mega1253_search_type_filter_summary">Filter search by content type, with smart-pill typeahead filters. Flag preset, needs restart.</string>
     <string name="piko_newx_mega1253_home_widgets_title">Home-screen widgets (12.53)</string>
     <string name="piko_newx_mega1253_home_widgets_summary">Calls and scores home-screen widgets. Scores content may be region gated by the server. Flag preset, needs restart.</string>
+    <string name="piko_newx_mega_clear_relay_leak_log_title">Clear relay leak log (S)</string>
+    <string name="piko_newx_mega_clear_relay_leak_log_summary">Clear recorded relay kill-switch leak events from memory.</string>
+    <string name="piko_newx_mega_sealed_manifest_export_title">Export sealed media manifest (P)</string>
+    <string name="piko_newx_mega_sealed_manifest_export_summary">Encrypt captured media URLs with a receiver Base64 public key.</string>
+    <string name="piko_newx_mega_vault_list_title">List media vault items (V)</string>
+    <string name="piko_newx_mega_vault_list_summary">View files currently stored in the encrypted local media vault.</string>
+    <string name="piko_newx_mega_thread_splitter_title">Thread splitter and drafts (X)</string>
+    <string name="piko_newx_mega_thread_splitter_summary">Split long text into 280-character thread chunks and manage local drafts.</string>
+    <string name="piko_newx_mega_regex_filter_manage_title">Manage regex timeline filter (Y)</string>
+    <string name="piko_newx_mega_regex_filter_manage_summary">Edit regex patterns and muted word/account lists used by MegaLocal.</string>
+    <string name="piko_newx_mega_local_backup_export_title">Export encrypted local backup (AC)</string>
+    <string name="piko_newx_mega_local_backup_export_summary">Export piko local data into a password-encrypted backup file (no X cookies).</string>
+    <string name="piko_newx_mega_local_backup_import_title">Import encrypted local backup (AC)</string>
+    <string name="piko_newx_mega_local_backup_import_summary">Restore piko local data from a password-encrypted backup file.</string>
+    <string name="piko_newx_mega_multi_account_vault_manage_title">Manage account profile vault (T)</string>
+    <string name="piko_newx_mega_multi_account_vault_manage_summary">Save, list, or delete profile labels with Swiss city presets (no cookies stored).</string>
 </resources>

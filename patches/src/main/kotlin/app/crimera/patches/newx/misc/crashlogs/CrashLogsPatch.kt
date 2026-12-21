@@ -86,6 +86,9 @@ val newXCrashLogsPatch =
         execute {
             newXInitHook.fingerprint.method.apply {
                 val superIndex = indexOfFirstInstruction(Opcode.INVOKE_SUPER)
+                check(superIndex >= 0) {
+                    "Crash logs: INVOKE_SUPER not found in Application.onCreate"
+                }
                 val contextRegister = getInstruction(superIndex).registersUsed[0]
 
                 insertHook(

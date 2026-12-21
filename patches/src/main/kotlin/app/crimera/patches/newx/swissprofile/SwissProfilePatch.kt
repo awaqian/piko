@@ -319,7 +319,7 @@ val swissProfilePatch = patch(
 
         // Install SwissNetworkInterceptor on every OkHttpClient so the user can switch
         // between Worker murni (default) and Proton CH relay live from Piko Settings.
-        OkHttpBuilderBuildFingerprint.methodOrNull?.addInstructions(
+        OkHttpBuilderBuildFingerprint.method.addInstructions(
             0,
             "invoke-static { p0 }, $EXTENSION_CLASS->configureOkHttpBuilder(Lokhttp3/OkHttpClient\$Builder;)V",
         )

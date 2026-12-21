@@ -43,6 +43,13 @@ public final class MegaFeatures {
         for (String name : names) flag(name, value);
     }
 
+    public static synchronized void init(android.content.Context context) {
+        try {
+            MegaPrivacy.init(context);
+        } catch (Throwable ignored) { }
+        init();
+    }
+
     public static synchronized void init() {
         if (initialized) return;
         initialized = true;
@@ -91,7 +98,7 @@ public final class MegaFeatures {
         flags(enabled(id("mega_sports_hubs"), false), true,
                 "android_x_lite_f1_hub_enabled", "android_explore_settings_sports_enabled",
                 "x_sports_dash_item_enabled", "x_sports_mlb_gameday_enabled",
-                "x_sports_nba_game_starters_enabled", "x_sports_f1_game_background_poll_interval_seconds");
+                "x_sports_nba_game_starters_enabled"); // poll_interval_seconds is integer, not boolean
         // D: highest quality + 4K upload flag.
         flags(enabled(id("mega_video_quality_4k"), false), true,
                 "media_upload_xlite_4k_enabled", "video_resolution_1080p");

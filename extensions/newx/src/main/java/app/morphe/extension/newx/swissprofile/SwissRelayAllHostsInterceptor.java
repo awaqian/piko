@@ -48,7 +48,7 @@ public final class SwissRelayAllHostsInterceptor implements Interceptor {
     }
 
     static HttpUrl relayUrl(HttpUrl url, String mode) {
-        String prefix = "direct".equals(mode) ? "/direct" : "";
+        String prefix = "direct".equals(mode) ? "/direct" : "/proton";
         HttpUrl.Builder builder = new HttpUrl.Builder()
                 .scheme("https")
                 .host(RELAY_HOST)
@@ -84,7 +84,8 @@ public final class SwissRelayAllHostsInterceptor implements Interceptor {
         String host = url.host();
         // S split-tunnel: media CDN direct (API/login stay relayed).
         try {
-            if (host != null && (host.equals("twimg.com") || host.endsWith(".twimg.com"))
+            if (host != null
+                    && app.morphe.extension.newx.mega.MegaPrivacy.isMediaHost(host)
                     && app.morphe.extension.crimera.settings.SettingsRegistry
                             .getBooleanOrDefault("newx.advanced.mega_split_tunnel_media_direct", false)) {
                 return chain.proceed(req.newBuilder().header("X-Piko-Split-Direct", "1").build());
