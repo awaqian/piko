@@ -21,6 +21,7 @@ import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 
 // Parent packages move between releases (12.32 inserted `legacy/`), so the scope is the feature
@@ -100,6 +101,67 @@ private object NewXDisplaySettingsPremiumStateFingerprint : Fingerprint(
     custom = { method, classDef -> isDisplaySettingsStateCombiner(method, classDef) },
 )
 
+// 12.53 rebuilt the screen: the state combiner is a merged Function5 lambda outside the
+// display package, so the Function6 bridge above no longer exists. The state class itself
+// stays in the display package as (darkModeState, fontScale, accentColor, hasPremium,
+// canSubscribe); its generated toString names it, which anchors the class without relying
+// on obfuscated descriptors. Forcing hasPremium in the constructor covers both the
+// combined state and the initial state the component seeds.
+private const val DISPLAY_SETTINGS_STATE_TOSTRING_PREFIX = "DisplaySettingsState(darkModeState="
+
+private object NewXDisplaySettingsStateConstructorFingerprint : Fingerprint(
+    definingClass = DISPLAY_SETTINGS_SCOPE,
+    name = "<init>",
+    returnType = "V",
+    parameters = listOf("L", "L", "L", "Z", "Z"),
+    custom = { _, classDef ->
+        classDef.methods.any { method ->
+            method.name == "toString" &&
+                method.implementation?.instructions?.any { instruction ->
+                    instruction.getReference<StringReference>()?.string
+                        ?.startsWith(DISPLAY_SETTINGS_STATE_TOSTRING_PREFIX) == true
+                } == true
+        }
+    },
+)
+
+private fun unlockColorCustomizationStateConstructor(match: Match) {
+    val method = match.method
+    val instructions = method.instructions.toList()
+    val booleanWrites = instructions.count { it.opcode == Opcode.IPUT_BOOLEAN }
+    if (booleanWrites != 2) {
+        throw PatchException(
+            "Expected two NewX display-settings state boolean writes, found " +
+                "$booleanWrites: ${match.originalMethod}",
+        )
+    }
+    val superCallIndex = instructions.indexOfFirst { instruction ->
+        instruction.opcode == Opcode.INVOKE_DIRECT &&
+            instruction.getReference<MethodReference>()?.let { reference ->
+                reference.definingClass == OBJECT_DESCRIPTOR && reference.name == "<init>"
+            } == true
+    }
+    if (superCallIndex < 0) {
+        throw PatchException(
+            "NewX display-settings state constructor has no super call: ${match.originalMethod}",
+        )
+    }
+    val registerCount = method.implementation?.registerCount
+        ?: throw PatchException(
+            "NewX display-settings state constructor has no implementation: " +
+                "${match.originalMethod}",
+        )
+    // Parameter registers are this + (darkModeState, fontScale, accentColor, hasPremium,
+    // canSubscribe), all narrow, so hasPremium sits two registers below the frame top.
+    val hasPremiumRegister = registerCount - 2
+    method.insertHook(
+        index = superCallIndex + 1,
+        relocateBranchTargets = false,
+    ) {
+        constInt(hasPremiumRegister, 1)
+    }
+}
+
 /**
  * The Function6 bridge carries one premium-result case per display-settings coroutine. 12.33
  * alpha.02 merged the legacy and current screens' combiners into one bridge with a two-case
@@ -160,13 +222,26 @@ val newXUnlockColorCustomizationPatch =
 
         execute {
             val matches = NewXDisplaySettingsPremiumStateFingerprint.scopedMatchAllOrNull().orEmpty()
-            if (matches.size != 1) {
+            if (matches.size == 1) {
+                unlockColorCustomization(matches.single())
+                return@execute
+            }
+            if (matches.isNotEmpty()) {
                 throw PatchException(
                     "Expected one NewX display-settings state combiner, found ${matches.size}: " +
                         matches.joinToString { it.originalMethod.toString() },
                 )
             }
-            unlockColorCustomization(matches.single())
+            val stateMatches =
+                NewXDisplaySettingsStateConstructorFingerprint.scopedMatchAllOrNull().orEmpty()
+            if (stateMatches.size != 1) {
+                throw PatchException(
+                    "Expected one NewX display-settings state constructor, found " +
+                        "${stateMatches.size}: " +
+                        stateMatches.joinToString { it.originalMethod.toString() },
+                )
+            }
+            unlockColorCustomizationStateConstructor(stateMatches.single())
         }
     }
 

@@ -72,15 +72,16 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 
-private const val PALETTE_CONSTRUCTOR_PARAMETERS = "ZJJJJJJJJJJJJJJJJJ"
+// Older palettes carry a leading isLight boolean before the color tokens; 12.53
+// dropped it, leaving the bare token list. Both shapes are accepted and the
+// contract below records which one the target build uses.
 private const val PALETTE_COLOR_COUNT = 17
+private val PALETTE_CONSTRUCTOR_PARAMETERS_WITH_IS_LIGHT = "Z" + "J".repeat(PALETTE_COLOR_COUNT)
+private val PALETTE_CONSTRUCTOR_PARAMETERS = "J".repeat(PALETTE_COLOR_COUNT)
 private const val ACCENT_TONE_COUNT = 13
 private const val COLOR_SCALE_COUNT = 10
-private const val EXPECTED_FACTORY_COUNT = 3
-private const val REQUIRED_FACTORY_REGISTER_COUNT = 37
 private const val ACCENT_SETTINGS_SCRATCH_REGISTER_COUNT = 3
 private const val ACCENT_SETTINGS_SNAPSHOT_INSTRUCTION_COUNT = 2
-private const val PALETTE_CONSTRUCTOR_REGISTER_COUNT = 36
 private const val FUNCTION0_DESCRIPTOR = "Lkotlin/jvm/functions/Function0;"
 private const val DYNAMIC_COLOR_PALETTE_DESCRIPTOR =
     "$EXTENSION_PACKAGE/theme/DynamicColorPalette;"
@@ -185,8 +186,16 @@ private data class PaletteAllocation(
 private data class PaletteConstructorContract(
     val primaryReference: String,
     val defaultArgumentReferences: Set<String>,
+    val hasIsLight: Boolean,
 ) {
     val acceptedReferences: Set<String> = defaultArgumentReferences + primaryReference
+
+    // Receiver + optional isLight + one wide register pair per color token.
+    val constructorRegisterCount: Int =
+        1 + (if (hasIsLight) 1 else 0) + PALETTE_COLOR_COUNT * 2
+
+    // Offset of token 0 within the constructor argument registers.
+    val colorRegisterOffset: Int = if (hasIsLight) 2 else 1
 }
 
 private data class PaletteConstructor(
@@ -194,6 +203,7 @@ private data class PaletteConstructor(
     val instruction: RegisterRangeInstruction,
     val reference: String,
     val usesDefaultArguments: Boolean,
+    val colorRegisterOffset: Int,
 )
 
 private data class FactoryAllocation(
@@ -269,7 +279,7 @@ val dynamicColorPatch =
             val cacheFieldsByKind = provider.resolvePaletteCacheFields(paletteDescriptor)
             val cacheFieldDescriptors = cacheFieldsByKind.values.map(FieldReference::toString).toSet()
             val factories =
-                PaletteKind.values().map { kind ->
+                cacheFieldsByKind.keys.map { kind ->
                     resolveFactory(
                         kind,
                         cacheFieldsByKind.getValue(kind),
@@ -280,10 +290,11 @@ val dynamicColorPatch =
                 }
 
             if (factories.map { it.method to it.paletteAllocation.index }.distinct().size !=
-                EXPECTED_FACTORY_COUNT
+                cacheFieldsByKind.size
             ) {
                 throw PatchException(
-                    "Expected $EXPECTED_FACTORY_COUNT distinct NewX palette factory branches, found " +
+                    "Expected ${cacheFieldsByKind.size} distinct NewX palette " +
+                        "factory branches, found " +
                         factories.joinToString(),
                 )
             }
@@ -316,12 +327,21 @@ private fun resolvePaletteConstructorReference(paletteDescriptor: String): Palet
     val paletteClass = mutableClassDefBy(paletteDescriptor)
     val constructors = paletteClass.methods.filter { method ->
         method.name == "<init>" && method.returnType == "V" &&
-            method.parameterTypes.joinToString("") == PALETTE_CONSTRUCTOR_PARAMETERS
+            method.parameterTypes.joinToString("") in setOf(
+                PALETTE_CONSTRUCTOR_PARAMETERS_WITH_IS_LIGHT,
+                PALETTE_CONSTRUCTOR_PARAMETERS,
+            )
     }
     val primary = requireExactlyOne("NewX Horizon palette constructor", constructors)
     val primaryReference = primary.toString()
-    val defaultArgumentConstructors = paletteClass.methods.filter { method ->
-        method.isDefaultPaletteConstructorAdapter(primaryReference)
+    val hasIsLight =
+        primary.parameterTypes.joinToString("") == PALETTE_CONSTRUCTOR_PARAMETERS_WITH_IS_LIGHT
+    val defaultArgumentConstructors = if (hasIsLight) {
+        paletteClass.methods.filter { method ->
+            method.isDefaultPaletteConstructorAdapter(primaryReference)
+        }
+    } else {
+        emptyList()
     }
     val defaultArgumentConstructor = requireAtMostOne(
         "NewX Horizon default-argument palette constructor",
@@ -330,6 +350,7 @@ private fun resolvePaletteConstructorReference(paletteDescriptor: String): Palet
     return PaletteConstructorContract(
         primaryReference = primaryReference,
         defaultArgumentReferences = setOfNotNull(defaultArgumentConstructor?.toString()),
+        hasIsLight = hasIsLight,
     )
 }
 
@@ -353,7 +374,9 @@ internal fun Method.defaultPaletteConstructorRejection(primaryReference: String)
         ?: return "expected one primary delegation, found none in $this"
     val call = code[callIndex]
     val range = call as? RegisterRangeInstruction ?: return "primary delegation is not range-based in $this"
-    if (range.registerCount != PALETTE_CONSTRUCTOR_REGISTER_COUNT) {
+    // Receiver + isLight + one wide pair per token; this adapter only exists on
+    // the isLight shape.
+    if (range.registerCount != 2 + PALETTE_COLOR_COUNT * 2) {
         return "primary delegation has ${range.registerCount} registers in $this"
     }
     val parameterStart = methodImplementation.registerCount - parameterTypes.sumOf { parameter ->
@@ -464,6 +487,29 @@ private fun MutableMethod.resolvePaletteCacheFields(
     val mappingArrayField =
         requireExactlyOne("NewX theme-variant mapping array", mappingArrayFields)
     val selectorByKind = resolveThemeVariantSelectors(mappingArrayField)
+    val branchStartByKind = themeVariantBranchStarts(selectorByKind)
+
+    val fieldsByKind =
+        branchStartByKind.mapValues { (_, branchStart) ->
+            paletteCacheFieldAt(branchStart, paletteDescriptor)
+        }
+    val cacheFields = fieldsByKind.values.toList()
+    if (cacheFields.distinctBy(FieldReference::toString).size != fieldsByKind.size) {
+        throw PatchException("NewX theme variants do not resolve distinct caches: $fieldsByKind")
+    }
+    if (cacheFields.map { field -> field.definingClass }.distinct().size != 1) {
+        throw PatchException("NewX Horizon palette caches must share one holder: $fieldsByKind")
+    }
+    return fieldsByKind
+}
+
+/**
+ * Maps each present theme variant to the first instruction of its provider branch,
+ * proven from the selector comparisons against the mapping-array value.
+ */
+private fun MutableMethod.themeVariantBranchStarts(
+    selectorByKind: Map<PaletteKind, Int>,
+): Map<PaletteKind, Int> {
     val selectorRegister =
         instructions.singleOrNull { instruction -> instruction.opcode == Opcode.AGET }
             ?.let { instruction -> (instruction as? ThreeRegisterInstruction)?.registerA }
@@ -488,20 +534,10 @@ private fun MutableMethod.resolvePaletteCacheFields(
         }
     }
 
-    val fieldsByKind =
-        selectorByKind.mapValues { (_, selector) ->
-            val branchStart = branchStartBySelector[selector]
-                ?: throw PatchException("NewX theme-variant branch $selector was not found: $this")
-            paletteCacheFieldAt(branchStart, paletteDescriptor)
-        }
-    val cacheFields = fieldsByKind.values.toList()
-    if (cacheFields.distinctBy(FieldReference::toString).size != PaletteKind.values().size) {
-        throw PatchException("NewX theme variants do not resolve distinct caches: $fieldsByKind")
+    return selectorByKind.mapValues { (_, selector) ->
+        branchStartBySelector[selector]
+            ?: throw PatchException("NewX theme-variant branch $selector was not found: $this")
     }
-    if (cacheFields.map { field -> field.definingClass }.distinct().size != 1) {
-        throw PatchException("NewX Horizon palette caches must share one holder: $fieldsByKind")
-    }
-    return fieldsByKind
 }
 
 private fun resolveThemeVariantSelectors(
@@ -529,11 +565,14 @@ private fun resolveThemeVariantSelectors(
             )
     val themeVariantFieldNames = PaletteKind.values().map(PaletteKind::themeVariantFieldName).toSet()
 
-    return PaletteKind.values().associateWith { kind ->
+    // 12.53 removed the DIM variant from the theme enum; only variants the mapping
+    // initializer actually reads are resolved. STANDARD and LIGHTS_OUT must remain.
+    return PaletteKind.values().mapNotNull { kind ->
         val enumReads = instructions.withIndex().filter { indexed ->
             indexed.value.opcode == Opcode.SGET_OBJECT &&
                 indexed.value.getReference<FieldReference>()?.name == kind.themeVariantFieldName
         }
+        if (enumReads.isEmpty()) return@mapNotNull null
         val enumRead =
             requireExactlyOne("NewX ${kind.name} theme-variant enum read", enumReads)
         val enumRegister =
@@ -591,11 +630,17 @@ private fun resolveThemeVariantSelectors(
                 literal != null &&
                 oneRegister.registerA == valueRegister
         }
-        (requireExactlyOne("NewX ${kind.name} selector literal", selectorLiterals).value as NarrowLiteralInstruction)
-            .narrowLiteral
-    }.also { selectorsByKind ->
+        val selectorLiteral =
+            requireExactlyOne("NewX ${kind.name} selector literal", selectorLiterals)
+                .value as NarrowLiteralInstruction
+        kind to selectorLiteral.narrowLiteral
+    }.toMap().also { selectorsByKind ->
         val selectors = selectorsByKind.values
-        if (selectors.size != PaletteKind.values().size || selectors.toSet().size != selectors.size) {
+        if (!selectorsByKind.keys.containsAll(
+                setOf(PaletteKind.STANDARD, PaletteKind.LIGHTS_OUT),
+            ) ||
+            selectors.toSet().size != selectors.size
+        ) {
             throw PatchException("NewX theme-variant selectors are not distinct: $selectorsByKind")
         }
     }
@@ -654,9 +699,9 @@ private fun resolveFactory(
         indexed.value.opcode == Opcode.SPUT_OBJECT &&
             indexed.value.getReference<FieldReference>()?.toString() in cacheFieldDescriptors
     }
-    if (cacheStores.size != EXPECTED_FACTORY_COUNT) {
+    if (cacheStores.size != cacheFieldDescriptors.size) {
         throw PatchException(
-            "Expected $EXPECTED_FACTORY_COUNT NewX palette cache stores, found " +
+            "Expected ${cacheFieldDescriptors.size} NewX palette cache stores, found " +
                 "${cacheStores.size}: ${cacheStores.joinToString()}",
         )
     }
@@ -752,7 +797,7 @@ private fun resolveFactory(
         constructorContract = constructorContract,
     )
     val isLight = invoke.resolvePaletteIsLight(paletteAllocation, constructorContract)
-    if (isLight != kind.isLight) {
+    if (isLight != null && isLight != kind.isLight) {
         throw PatchException(
             "NewX ${kind.name} palette branch has unexpected isLight=$isLight: $invoke",
         )
@@ -942,7 +987,10 @@ private fun MutableMethod.isProvenDefaultPaletteBranch(
 private fun MutableMethod.resolvePaletteIsLight(
     allocation: PaletteAllocation,
     constructorContract: PaletteConstructorContract,
-): Boolean {
+): Boolean? {
+    // Without the isLight parameter the branch identity rests on the proven
+    // enum -> selector -> cache -> factory-selector chain instead.
+    if (!constructorContract.hasIsLight) return null
     val constructor = resolvePaletteConstructor(allocation, constructorContract)
     val isLightRegister = constructor.instruction.startRegister + 1
     val isLightLiterals = instructions.withIndex().filter { indexed ->
@@ -993,11 +1041,14 @@ private fun MutableMethod.resolvePaletteConstructor(
     val expectedRegisterCount = 1 + reference.parameterTypes.sumOf { parameter ->
         if (parameter.toString() in setOf("J", "D")) 2 else 1
     }
-    if (range.registerCount != expectedRegisterCount || reference.parameterTypes.firstOrNull()?.toString() != "Z") {
+    val expectedFirstParameter = if (constructorContract.hasIsLight) "Z" else "J"
+    if (range.registerCount != expectedRegisterCount ||
+        reference.parameterTypes.firstOrNull()?.toString() != expectedFirstParameter
+    ) {
         throw PatchException(
             "NewX palette constructor ${reference} has an unexpected register shape: " +
-                "expected $expectedRegisterCount registers beginning with isLight, found " +
-                "${range.registerCount}: $this",
+                "expected $expectedRegisterCount registers beginning with " +
+                "$expectedFirstParameter, found ${range.registerCount}: $this",
         )
     }
     return PaletteConstructor(
@@ -1005,6 +1056,7 @@ private fun MutableMethod.resolvePaletteConstructor(
         instruction = range,
         reference = reference.toString(),
         usesDefaultArguments = reference.toString() in constructorContract.defaultArgumentReferences,
+        colorRegisterOffset = constructorContract.colorRegisterOffset,
     )
 }
 
@@ -1027,27 +1079,81 @@ private fun patchDynamicAccentPalettes() {
             .filter { descriptor ->
                 paletteInterfaceDescriptor in mutableClassDefBy(descriptor).interfaces
             }
-    if (implementationCasts.size != 3) {
-        throw PatchException(
-            "Expected three NewX dynamic palette casts, found ${implementationCasts.size}: " +
-                implementationCasts.joinToString(),
+    val (standardDescriptor, darkDescriptor) = when {
+        // Older shape: DIM and LIGHTS_OUT share one dark implementation, so its
+        // cast appears twice and the standard cast once.
+        implementationCasts.size == 3 -> {
+            val castsByDescriptor =
+                implementationCasts.groupingBy { descriptor -> descriptor }.eachCount()
+            val standard =
+                castsByDescriptor.entries.singleOrNull { entry -> entry.value == 1 }?.key
+                    ?: throw PatchException(
+                        "Expected one standard NewX dynamic palette cast: $castsByDescriptor",
+                    )
+            val dark =
+                castsByDescriptor.entries.singleOrNull { entry -> entry.value == 2 }?.key
+                    ?: throw PatchException(
+                        "Expected two shared dark NewX dynamic palette casts: $castsByDescriptor",
+                    )
+            standard to dark
+        }
+        // 12.53 shape: one implementation per remaining variant; which branch is
+        // standard is proven from the selector mapping, not cast cardinality.
+        implementationCasts.size == 2 && implementationCasts.distinct().size == 2 -> {
+            val mappingArrayFields =
+                provider.instructions.mapNotNull { instruction ->
+                    if (instruction.opcode != Opcode.SGET_OBJECT) return@mapNotNull null
+                    instruction.getReference<FieldReference>()
+                        ?.takeIf { field -> field.type == "[I" }
+                }.distinctBy(FieldReference::toString)
+            val mappingArrayField =
+                requireExactlyOne("NewX dynamic palette mapping array", mappingArrayFields)
+            val branchStartByKind =
+                provider.themeVariantBranchStarts(resolveThemeVariantSelectors(mappingArrayField))
+            fun castAtBranch(kind: PaletteKind): String {
+                val branchStart = branchStartByKind[kind]
+                    ?: throw PatchException("NewX dynamic palette branch $kind was not found")
+                val sequence = provider.instructions.drop(branchStart).take(4)
+                if (sequence.size != 4 ||
+                    sequence[0].opcode != Opcode.SGET_OBJECT ||
+                    sequence[1].opcode != Opcode.INVOKE_VIRTUAL ||
+                    sequence[2].opcode != Opcode.MOVE_RESULT_OBJECT ||
+                    sequence[3].opcode != Opcode.CHECK_CAST
+                ) {
+                    throw PatchException(
+                        "NewX dynamic palette cache branch has an unexpected shape at $branchStart",
+                    )
+                }
+                return sequence[3].getReference<TypeReference>()?.type
+                    ?: throw PatchException("NewX dynamic palette cast is missing at $branchStart")
+            }
+            val standard = castAtBranch(PaletteKind.STANDARD)
+            val dark = castAtBranch(PaletteKind.LIGHTS_OUT)
+            if (setOf(standard, dark) != implementationCasts.toSet()) {
+                throw PatchException(
+                    "NewX dynamic palette branch casts $standard/$dark do not match " +
+                        implementationCasts.joinToString(),
+                )
+            }
+            standard to dark
+        }
+        else -> throw PatchException(
+            "Expected two or three NewX dynamic palette casts, found " +
+                "${implementationCasts.size}: " + implementationCasts.joinToString(),
         )
     }
 
-    val castsByDescriptor = implementationCasts.groupingBy { descriptor -> descriptor }.eachCount()
-    val standardDescriptor =
-        castsByDescriptor.entries.singleOrNull { entry -> entry.value == 1 }?.key
-            ?: throw PatchException(
-                "Expected one standard NewX dynamic palette cast: $castsByDescriptor",
-            )
-    val darkDescriptor =
-        castsByDescriptor.entries.singleOrNull { entry -> entry.value == 2 }?.key
-            ?: throw PatchException(
-                "Expected two shared dark NewX dynamic palette casts: $castsByDescriptor",
-            )
-
     val standardConstructor = resolveNoArgConstructor(standardDescriptor)
     val darkConstructor = resolveNoArgConstructor(darkDescriptor)
+    if (standardConstructor.staticColorFields().isEmpty() ||
+        darkConstructor.staticColorFields().isEmpty()
+    ) {
+        // 12.53 implementations return constant colors from getters and load no
+        // static ramp in the constructor, so there is no accent-ramp anchor to
+        // rewrite. Skip only this sub-step; the semantic palette above still
+        // carries the selected theme.
+        return
+    }
     val standardAccentFields =
         resolveAccentRamp(
             standardConstructor.staticColorFields(),
@@ -2965,9 +3071,11 @@ private fun MutableMethod.injectDynamicPalette(
     }
     val registerCount = implementation?.registerCount
         ?: throw PatchException("NewX $kind palette factory has no implementation: $this")
-    if (registerCount < REQUIRED_FACTORY_REGISTER_COUNT) {
+    // Constructor argument registers plus one scratch register for the enabled flag.
+    val requiredRegisterCount = constructorContract.constructorRegisterCount + 1
+    if (registerCount < requiredRegisterCount) {
         throw PatchException(
-            "NewX $kind palette factory needs $REQUIRED_FACTORY_REGISTER_COUNT registers, " +
+            "NewX $kind palette factory needs $requiredRegisterCount registers, " +
                 "found $registerCount: $this",
         )
     }
@@ -2990,23 +3098,26 @@ private fun MutableMethod.injectDynamicPalette(
         index = allocation.index,
         relocateBranchTargets = true,
     ) {
-        emitDynamicPaletteGuard(kind, paletteDescriptor, constructorContract.primaryReference)
+        emitDynamicPaletteGuard(kind, paletteDescriptor, constructorContract)
     }
 }
 
 private fun Block.emitDynamicPaletteGuard(
     kind: PaletteKind,
     paletteDescriptor: String,
-    constructorReference: String,
+    constructorContract: PaletteConstructorContract,
 ) {
     val originalLabel = "piko_newx_dynamic_color_original_${kind.name.lowercase()}"
+    val enabledRegister = constructorContract.constructorRegisterCount
     invokeStatic(methodReference(PALETTE_IS_ENABLED_METHOD))
-    moveResult(36, "Z")
-    ifEqz(36, Target.Local(originalLabel))
+    moveResult(enabledRegister, "Z")
+    ifEqz(enabledRegister, Target.Local(originalLabel))
     newInstance(0, paletteDescriptor)
-    constInt(1, if (kind.isLight) 1 else 0)
+    if (constructorContract.hasIsLight) {
+        constInt(1, if (kind.isLight) 1 else 0)
+    }
     repeat(PALETTE_COLOR_COUNT) { token ->
-        val colorRegister = 2 + token * 2
+        val colorRegister = constructorContract.colorRegisterOffset + token * 2
         constInt(colorRegister, token)
         invokeStatic(
             methodReference("$DYNAMIC_COLOR_PALETTE_DESCRIPTOR->${kind.helperMethod}(I)J"),
@@ -3015,8 +3126,8 @@ private fun Block.emitDynamicPaletteGuard(
         moveResult(colorRegister, "J")
     }
     invokeDirect(
-        methodReference(constructorReference),
-        *IntArray(PALETTE_CONSTRUCTOR_REGISTER_COUNT) { register -> register },
+        methodReference(constructorContract.primaryReference),
+        *IntArray(constructorContract.constructorRegisterCount) { register -> register },
     )
     returnObject(0)
     label(originalLabel)
@@ -3077,7 +3188,8 @@ private fun Block.appendBackgroundColors(
     colors: Map<Int, Long>,
 ) {
     colors.toSortedMap().forEach { (token, color) ->
-        val colorRegister = constructor.instruction.startRegister + 2 + token * 2
+        val colorRegister =
+            constructor.instruction.startRegister + constructor.colorRegisterOffset + token * 2
         constLong(colorRegister, color)
     }
 }

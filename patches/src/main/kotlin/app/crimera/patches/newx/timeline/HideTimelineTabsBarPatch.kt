@@ -51,13 +51,22 @@ private val TIMELINE_TABS_TAIL =
         INTEGER_DESCRIPTOR,
     )
 
+// 12.53 widened the pager-state variant's tail with a second compose mask integer
+// (..., Composer, I, I); the pages-only variant keeps the single-integer tail.
+private val TIMELINE_TABS_TAILS =
+    listOf(
+        TIMELINE_TABS_TAIL,
+        TIMELINE_TABS_TAIL + INTEGER_DESCRIPTOR,
+    )
+
 // Leading page parameters. The two renderer variants differ only by the presence of the pager
 // state, so this count is the variant key instead of the total parameter size, which now
 // overlaps between variants after the flag band widened.
 private val TIMELINE_TABS_LEADING_OBJECT_COUNTS = 1..2
 
-// Boolean flag slots between the callback prefix and the trailing group.
-private const val TIMELINE_TABS_FLAG_COUNT = 3
+// Boolean flag slots between the callback prefix and the trailing group. 12.53 widened
+// the band from three flags to five on both renderer variants.
+private val TIMELINE_TABS_FLAG_COUNTS = 3..5
 
 // 12.51 added a common-tabs config object after the flag band on the pager-state variant
 // (pages, pager, callbacks, ZZZ, Lcom/x/ui/common/tabs/f0;, tail); the pages-only variant
@@ -178,19 +187,21 @@ private fun hasTimelineTabsParameters(
 
     val callbackStart = leadingObjects
     val flagStart = callbackStart + TIMELINE_TABS_CALLBACK_PREFIX.size
-    val tailStart = parameters.size - TIMELINE_TABS_TAIL.size
-    if (tailStart < flagStart) return false
-    val flagBand = parameters.subList(flagStart, tailStart)
-    val hasFlagBand =
-        flagBand.size == TIMELINE_TABS_FLAG_COUNT &&
-            flagBand.all { it == BOOLEAN_DESCRIPTOR }
-    val hasFlagBandWithTabsConfig =
-        flagBand.size == TIMELINE_TABS_FLAG_COUNT + 1 &&
-            flagBand.take(TIMELINE_TABS_FLAG_COUNT).all { it == BOOLEAN_DESCRIPTOR } &&
-            flagBand.last().startsWith(COMMON_TABS_SCOPE)
-    if (!hasFlagBand && !hasFlagBandWithTabsConfig) return false
     if (parameters.subList(callbackStart, flagStart) != TIMELINE_TABS_CALLBACK_PREFIX) return false
-    return parameters.subList(tailStart, parameters.size) == TIMELINE_TABS_TAIL
+    return TIMELINE_TABS_TAILS.any { tail ->
+        val tailStart = parameters.size - tail.size
+        if (tailStart < flagStart) return@any false
+        if (parameters.subList(tailStart, parameters.size) != tail) return@any false
+        val flagBand = parameters.subList(flagStart, tailStart)
+        val hasFlagBand =
+            flagBand.size in TIMELINE_TABS_FLAG_COUNTS &&
+                flagBand.all { it == BOOLEAN_DESCRIPTOR }
+        val hasFlagBandWithTabsConfig =
+            flagBand.size - 1 in TIMELINE_TABS_FLAG_COUNTS &&
+                flagBand.dropLast(1).all { it == BOOLEAN_DESCRIPTOR } &&
+                flagBand.last().startsWith(COMMON_TABS_SCOPE)
+        hasFlagBand || hasFlagBandWithTabsConfig
+    }
 }
 
 private fun Instruction.isTimelineTabsComposeCall(): Boolean {
