@@ -40,6 +40,7 @@ import java.util.regex.Pattern;
 
 import app.morphe.extension.newx.settings.NewXLogger;
 import app.morphe.extension.crimera.settings.SettingsRegistry;
+import app.morphe.extension.newx.mega.MegaQuota;
 import app.morphe.extension.newx.utils.ToStringParser;
 
 @SuppressWarnings("unused")
@@ -913,6 +914,24 @@ public final class InlineDownloadButton {
      */
     private static DownloadItem autoSelectedOption(DownloadItem item) {
         if (item == null || item.resolutionOptions.size() <= 1) return null;
+
+        // Hemat Kuota: always take the smallest variant on a plain tap.
+        // Long press still opens the manual resolution chooser.
+        if (MegaQuota.isDownloadSmallestEnabled()) {
+            DownloadItem smallest = null;
+            int smallestQuality = Integer.MAX_VALUE;
+            for (DownloadItem option : item.resolutionOptions) {
+                int quality = resolutionShortSide(option.resolution);
+                if (quality > 0 && quality < smallestQuality) {
+                    smallestQuality = quality;
+                    smallest = option;
+                }
+            }
+            // Options are ordered largest first; images without a parsed
+            // resolution fall back to the last (smallest named size).
+            return smallest != null ? smallest
+                    : item.resolutionOptions.get(item.resolutionOptions.size() - 1);
+        }
 
         if (isImageItem(item)) {
             String preference = SettingsRegistry.getStringOrDefault(IMAGE_QUALITY_SETTING, QUALITY_ORIGINAL);

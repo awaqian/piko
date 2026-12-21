@@ -19,6 +19,8 @@
     <string name="piko_newx_category_navigation_summary">Customize navigation bar and drawer items</string>
     <string name="piko_newx_category_advanced_title">Advanced</string>
     <string name="piko_newx_category_advanced_summary">Power-user tools, debugging, and settings maintenance</string>
+    <string name="piko_newx_category_quota_title">Hemat Kuota</string>
+    <string name="piko_newx_category_quota_summary">Data saver: cap video and image quality, text-only mode, daily budget and a per-host quota meter</string>
     <string name="piko_newx_backup_restore_title">Backup and restore</string>
     <string name="piko_newx_backup_restore_summary">Save or restore your Piko NewX settings</string>
 
@@ -737,4 +739,25 @@
     <string name="piko_newx_mega_x_games_summary">Play the offline HTML5 games bundled in X (assets/x-games). No network, scores stay on device. Requires the AB toggle above.</string>
     <string name="piko_newx_mega_grok_voice_components_title">Grok voice components (AB)</string>
     <string name="piko_newx_mega_grok_voice_components_summary">Enable or disable X's Grok voice assistant components. Android still asks before making X the default assistant. Requires the AB toggle above.</string>
+
+    <string name="piko_newx_quota_video_cap_title">Video quality cap</string>
+    <string name="piko_newx_quota_video_cap_summary">Limit timeline and immersive video to 240p, 360p, 480p or 720p by rewriting variant URLs to the largest size at or below the cap. Tap to choose; off by default.</string>
+    <string name="piko_newx_quota_audio_only_title">Audio-only video (smallest variant)</string>
+    <string name="piko_newx_quota_audio_only_summary">Force every video to its smallest known variant so mostly the audio costs data. X serves no true audio-only track, so a tiny picture remains.</string>
+    <string name="piko_newx_quota_image_cap_title">Timeline image cap</string>
+    <string name="piko_newx_quota_image_cap_summary">Downgrade timeline photos to the small (340px), medium (600px) or large (1024px) twimg size instead of the original. Tap to choose; off by default.</string>
+    <string name="piko_newx_quota_no_autoplay_prefetch_title">Disable autoplay and prefetch</string>
+    <string name="piko_newx_quota_no_autoplay_prefetch_summary">Suppress timeline video autoplay and turn off timeline, media and WebView prefetching. Needs an app restart.</string>
+    <string name="piko_newx_quota_text_only_title">Text-only mode</string>
+    <string name="piko_newx_quota_text_only_summary">Block image and video hosts so timelines load as text only. Also turns on automatically when the daily budget is reached.</string>
+    <string name="piko_newx_quota_daily_budget_title">Daily data budget</string>
+    <string name="piko_newx_quota_daily_budget_summary">When today's metered traffic reaches the budget, text-only mode turns on until tomorrow. Tap to choose; off by default.</string>
+    <string name="piko_newx_quota_meter_title">Quota meter</string>
+    <string name="piko_newx_quota_meter_summary">Count response bytes per host (relay traffic counts toward its real target host). Needed for the daily budget.</string>
+    <string name="piko_newx_quota_meter_report_title">Quota meter report</string>
+    <string name="piko_newx_quota_meter_report_summary">Show today's usage, the daily budget and per-host totals, with a reset button.</string>
+    <string name="piko_newx_quota_download_smallest_title">Download smallest variant</string>
+    <string name="piko_newx_quota_download_smallest_summary">Inline downloads always take the smallest photo or video variant. Long press still opens the manual resolution chooser.</string>
+    <string name="piko_newx_quota_block_telemetry_media_title">Block telemetry and widget hosts</string>
+    <string name="piko_newx_quota_block_telemetry_media_summary">Block ads-twitter.com, analytics.twitter.com, platform.twitter.com, syndication.twitter.com and the /jot/ client-logging path.</string>
 </resources>

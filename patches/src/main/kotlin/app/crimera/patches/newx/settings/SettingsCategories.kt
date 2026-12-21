@@ -58,6 +58,18 @@ internal object Categories {
             order = 500,
         )
 
+    // Batch A "Hemat Kuota": data-saver menu registered by the mega pack.
+    // Icon reuses ic_vector_arrow_down_circle_stroke (already used by the
+    // inline-download group below, so the resource is proven in X 12.53).
+    val QUOTA =
+        SettingsCategory(
+            id = "newx.quota",
+            titleResourceName = "piko_newx_category_quota_title",
+            summaryResourceName = "piko_newx_category_quota_summary",
+            iconResourceName = "ic_vector_arrow_down_circle_stroke",
+            order = 550,
+        )
+
     val ADVANCED =
         SettingsCategory(
             id = "newx.advanced",

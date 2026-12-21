@@ -194,6 +194,79 @@ val megaFeaturePackPatch = patch(
     )
 
     newXSettings {
+        // Batch A "Hemat Kuota" (data saver, order 550 category): registered
+        // inside this pack so the existing CI selection
+        // (-e "NewX: RE feature pack A-AD" in .github/workflows/patch-x.yml)
+        // includes it without a new patch entry. All default OFF; the
+        // interceptor lives in MegaQuota and runs before the Swiss relay.
+        category(Categories.QUOTA) {
+            action(
+                id = "newx.quota.video_cap",
+                strings = settingStrings("piko_newx_quota_video_cap"),
+                order = 100,
+                handlerClassDescriptor = "${MEGA_PACKAGE}MegaQuota\$VideoCapAction;",
+            )
+            toggle(
+                id = "newx.quota.audio_only",
+                strings = settingStrings("piko_newx_quota_audio_only"),
+                order = 110,
+                defaultValue = false,
+                rebootApp = false,
+            )
+            action(
+                id = "newx.quota.image_cap",
+                strings = settingStrings("piko_newx_quota_image_cap"),
+                order = 120,
+                handlerClassDescriptor = "${MEGA_PACKAGE}MegaQuota\$ImageCapAction;",
+            )
+            toggle(
+                id = "newx.quota.no_autoplay_prefetch",
+                strings = settingStrings("piko_newx_quota_no_autoplay_prefetch"),
+                order = 130,
+                defaultValue = false,
+                rebootApp = true,
+            )
+            toggle(
+                id = "newx.quota.text_only",
+                strings = settingStrings("piko_newx_quota_text_only"),
+                order = 140,
+                defaultValue = false,
+                rebootApp = false,
+            )
+            action(
+                id = "newx.quota.daily_budget",
+                strings = settingStrings("piko_newx_quota_daily_budget"),
+                order = 150,
+                handlerClassDescriptor = "${MEGA_PACKAGE}MegaQuota\$DailyBudgetAction;",
+            )
+            toggle(
+                id = "newx.quota.meter",
+                strings = settingStrings("piko_newx_quota_meter"),
+                order = 160,
+                defaultValue = false,
+                rebootApp = false,
+            )
+            action(
+                id = "newx.quota.meter_report",
+                strings = settingStrings("piko_newx_quota_meter_report"),
+                order = 170,
+                handlerClassDescriptor = "${MEGA_PACKAGE}MegaQuota\$MeterReportAction;",
+            )
+            toggle(
+                id = "newx.quota.download_smallest",
+                strings = settingStrings("piko_newx_quota_download_smallest"),
+                order = 180,
+                defaultValue = false,
+                rebootApp = false,
+            )
+            toggle(
+                id = "newx.quota.block_telemetry_media",
+                strings = settingStrings("piko_newx_quota_block_telemetry_media"),
+                order = 190,
+                defaultValue = false,
+                rebootApp = false,
+            )
+        }
         category(Categories.ADVANCED) {
             MEGA_TOGGLES.forEach { mega ->
                 toggle(

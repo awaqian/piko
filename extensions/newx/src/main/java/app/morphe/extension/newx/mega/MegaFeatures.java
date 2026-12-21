@@ -59,6 +59,9 @@ public final class MegaFeatures {
         try {
             MegaLocal.init();
         } catch (Throwable ignored) { }
+        try {
+            MegaQuota.init();
+        } catch (Throwable ignored) { }
 
         // G: debug UI only, never internal endpoints.
         flags(enabled(id("mega_debug_menu"), false), true,
@@ -224,6 +227,10 @@ public final class MegaFeatures {
             List<Interceptor> application = builder.interceptors();
             if (application == null) return;
             addOnceBeforeRelay(application, MegaPrivacy.INTERCEPTOR);
+            // Hemat Kuota before media capture (capture then sees the
+            // already-shrunk URLs) and always before the relay, which stays
+            // the last application interceptor after X auth.
+            addOnceBeforeRelay(application, MegaQuota.INTERCEPTOR);
             addOnceBeforeRelay(application, MegaMedia.INTERCEPTOR);
             addOnceBeforeRelay(application, MegaLocal.INTERCEPTOR);
         } catch (Throwable ignored) { }
