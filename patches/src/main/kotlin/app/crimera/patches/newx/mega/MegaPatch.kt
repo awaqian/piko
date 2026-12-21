@@ -483,6 +483,19 @@ val megaFeaturePackPatch = patch(
                     rebootApp = mega.reboot,
                 )
             }
+            // Batch B (2026-12-21): curated Post details sheet (order
+            // 800). Reuses the Browse Tweet Object post-menu carrier;
+            // while ON that menu row reads "Post details" and shows
+            // exact counts, expanded URLs, verified type, disclosure,
+            // media variants, poll and withheld fields already in the
+            // client model. Default OFF, read live, no reboot.
+            toggle(
+                id = "newx.advanced.mega_post_details",
+                strings = settingStrings("piko_newx_mega_post_details"),
+                order = 800,
+                defaultValue = false,
+                rebootApp = false,
+            )
             // Batch C (2026-12-21): local ML tools + extras, orders
             // 820-828. The batch toggle (820) gates actions 821-826;
             // biometric app-lock has its own toggle (827) and lock-now

@@ -850,4 +850,6 @@
     <string name="piko_newx_mega_extra_local_stats_summary">Hitung post unik terlihat, waktu scroll perkiraan, dan kuota sesi dari header Content-Length. Hanya di HP ini.</string>
     <string name="piko_newx_mega_extra_local_stats_manage_title">Lihat statistik lokal</string>
     <string name="piko_newx_mega_extra_local_stats_manage_summary">Laporan statistik lokal dan reset hitungan.</string>
+    <string name="piko_newx_mega_post_details_title">Post details sheet</string>
+    <string name="piko_newx_mega_post_details_summary">Post menu shows exact counts, real link destinations, verified type, AI/paid disclosure, media variants and bitrates, poll votes, withheld countries and edit info already sent to this device. Requires the Browse tweet object patch in the build.</string>
 </resources>
