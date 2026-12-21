@@ -38,50 +38,64 @@ import org.w3c.dom.Element
 /**
  * RE feature pack A-AD (2026-12-18 reports). Every feature has its own
  * Advanced Piko toggle; privacy features default ON, risky ones OFF.
- * Manifest parts (queries strip Q, permission diet/payments AD, icon
- * aliases AB) apply at patch time when this patch is selected, because a
- * runtime toggle cannot undo a manifest. Server-gated features (X Money,
- * Premium, calling booking, Grok quota, age/region gates) are not opened.
+ * The only manifest part left here is the Q <queries> strip, applied at
+ * patch time when this patch is selected, because a runtime toggle cannot
+ * undo a manifest. AD (permission diet/payments) is its own opt-in patch,
+ * "NewX: Permission diet and payments off" (PermissionDietPatch.kt), and AB
+ * icon aliases / Grok voice components are switched at runtime from the
+ * Advanced actions (orders 750-753), so selecting this pack alone neither
+ * diets permissions nor enables every launcher alias. Server-gated
+ * features (X Money, Premium, calling booking, Grok quota, age/region
+ * gates) are not opened.
  */
 private const val MEGA_PACKAGE = "Lapp/morphe/extension/newx/mega/"
 private const val MEGA_FEATURES = "${MEGA_PACKAGE}MegaFeatures;"
 private const val MEGA_PRIVACY = "${MEGA_PACKAGE}MegaPrivacy;"
 private const val MEGA_COPY_TEXT_HANDLER = "${MEGA_PACKAGE}MegaCopyTextHandler;"
 
-private data class MegaToggle(val suffix: String, val default: Boolean, val reboot: Boolean = true)
+// Orders are explicit per toggle (700-730, with 726 retired): the AD
+// permission-diet toggle that used to sit at 726 was removed when AD became
+// its own patch, and no other toggle may shift because of that removal.
+private data class MegaToggle(
+    val suffix: String,
+    val order: Int,
+    val default: Boolean,
+    val reboot: Boolean = true,
+)
 
 private val MEGA_TOGGLES = listOf(
-    MegaToggle("mega_swiss_privacy", true, reboot = false),
-    MegaToggle("mega_webview_swiss", true, reboot = false),
-    MegaToggle("mega_group_media_harvest", false, reboot = false),
-    MegaToggle("mega_anti_tracking", true, reboot = false),
-    MegaToggle("mega_relay_killswitch", false, reboot = false),
-    MegaToggle("mega_split_tunnel_media_direct", false, reboot = false),
-    MegaToggle("mega_hide_seen", false),
-    MegaToggle("mega_pip_audio_only", false),
-    MegaToggle("mega_debug_menu", false),
-    MegaToggle("mega_grok_auto_translate", false),
-    MegaToggle("mega_video_quality_4k", false),
-    MegaToggle("mega_copy_text", true, reboot = false),
-    MegaToggle("mega_hide_metrics", false, reboot = false),
-    MegaToggle("mega_dm_ghost", false),
-    MegaToggle("mega_undo_delay", false, reboot = false),
-    MegaToggle("mega_spaces_extras", false),
-    MegaToggle("mega_xchat_extras", false),
-    MegaToggle("mega_flag_presets", false),
-    MegaToggle("mega_cosmetics_games_ocr", false),
-    MegaToggle("mega_bulk_download_export", false, reboot = false),
-    MegaToggle("mega_media_vault_exif", false, reboot = false),
-    MegaToggle("mega_offline_text_only", false, reboot = false),
-    MegaToggle("mega_scheduler_splitter", false, reboot = false),
-    MegaToggle("mega_regex_filter", false, reboot = false),
-    MegaToggle("mega_visibility_analytics", false, reboot = false),
-    MegaToggle("mega_local_backup", false, reboot = false),
-    MegaToggle("mega_permission_diet", false),
-    MegaToggle("mega_grok_imagine", false),
-    MegaToggle("mega_big_picture_notifications", false),
-    MegaToggle("mega_sports_hubs", false),
-    MegaToggle("mega_multi_account_vault", false, reboot = false),
+    MegaToggle("mega_swiss_privacy", 700, true, reboot = false),
+    MegaToggle("mega_webview_swiss", 701, true, reboot = false),
+    MegaToggle("mega_group_media_harvest", 702, false, reboot = false),
+    MegaToggle("mega_anti_tracking", 703, true, reboot = false),
+    MegaToggle("mega_relay_killswitch", 704, false, reboot = false),
+    MegaToggle("mega_split_tunnel_media_direct", 705, false, reboot = false),
+    MegaToggle("mega_hide_seen", 706, false),
+    MegaToggle("mega_pip_audio_only", 707, false),
+    MegaToggle("mega_debug_menu", 708, false),
+    MegaToggle("mega_grok_auto_translate", 709, false),
+    MegaToggle("mega_video_quality_4k", 710, false),
+    MegaToggle("mega_copy_text", 711, true, reboot = false),
+    MegaToggle("mega_hide_metrics", 712, false, reboot = false),
+    MegaToggle("mega_dm_ghost", 713, false),
+    MegaToggle("mega_undo_delay", 714, false, reboot = false),
+    MegaToggle("mega_spaces_extras", 715, false),
+    MegaToggle("mega_xchat_extras", 716, false),
+    MegaToggle("mega_flag_presets", 717, false),
+    // AB gates the 750-753 actions and is read live there; no reboot needed.
+    MegaToggle("mega_cosmetics_games_ocr", 718, false, reboot = false),
+    MegaToggle("mega_bulk_download_export", 719, false, reboot = false),
+    MegaToggle("mega_media_vault_exif", 720, false, reboot = false),
+    MegaToggle("mega_offline_text_only", 721, false, reboot = false),
+    MegaToggle("mega_scheduler_splitter", 722, false, reboot = false),
+    MegaToggle("mega_regex_filter", 723, false, reboot = false),
+    MegaToggle("mega_visibility_analytics", 724, false, reboot = false),
+    MegaToggle("mega_local_backup", 725, false, reboot = false),
+    // 726 retired: was mega_permission_diet (AD), now a separate patch.
+    MegaToggle("mega_grok_imagine", 727, false),
+    MegaToggle("mega_big_picture_notifications", 728, false),
+    MegaToggle("mega_sports_hubs", 729, false),
+    MegaToggle("mega_multi_account_vault", 730, false, reboot = false),
 )
 
 // X 12.53 scan (2026-12-21): flag names verified present in the 12.53 dex
@@ -89,12 +103,12 @@ private val MEGA_TOGGLES = listOf(
 // flag presets are only registered at Application.onCreate. Orders start
 // after the 731-734 entry-point actions, so they cannot reuse 700+index.
 private val MEGA_1253_TOGGLES = listOf(
-    MegaToggle("mega1253_video_resume_speed", false),
-    MegaToggle("mega1253_alt_text_compose", false),
-    MegaToggle("mega1253_native_scheduling", false),
-    MegaToggle("mega1253_immersive_playlist", false),
-    MegaToggle("mega1253_search_type_filter", false),
-    MegaToggle("mega1253_home_widgets", false),
+    MegaToggle("mega1253_video_resume_speed", 735, false),
+    MegaToggle("mega1253_alt_text_compose", 736, false),
+    MegaToggle("mega1253_native_scheduling", 737, false),
+    MegaToggle("mega1253_immersive_playlist", 738, false),
+    MegaToggle("mega1253_search_type_filter", 739, false),
+    MegaToggle("mega1253_home_widgets", 740, false),
 )
 
 private object MegaOkHttpBuilderBuildFingerprint : Fingerprint(
@@ -127,21 +141,6 @@ private val WEBVIEW_REDIRECTS = listOf(
     ),
 )
 
-private val DIET_PERMISSIONS = setOf(
-    "android.permission.READ_CONTACTS",
-    "android.permission.READ_CALENDAR",
-    "android.permission.WRITE_CALENDAR",
-    "android.permission.READ_PHONE_STATE",
-    "android.permission.SYSTEM_ALERT_WINDOW",
-    "android.permission.ACCESS_COARSE_LOCATION",
-    "android.permission.DETECT_SCREEN_CAPTURE",
-)
-
-private val PAYMENTS_COMPONENT_PREFIXES = listOf(
-    "com.stripe.", "com.plaid.", "com.withpersona.", "com.socure.",
-    "com.verygoodsecurity.", "com.pinwheel.", "com.x.payments.",
-)
-
 @Suppress("unused")
 val megaFeaturePackPatch = patch(
     name = "NewX: RE feature pack A-AD",
@@ -151,8 +150,11 @@ val megaFeaturePackPatch = patch(
         "Grok translate/Imagine presets, video quality, copy post text, hide metrics, DM ghost, " +
         "Spaces/XChat extras, flag " +
         "presets, bulk download, media vault, text-only saver, scheduler, regex filter, local " +
-        "analytics, encrypted backup, permission diet, sports hubs and multi-account vault. " +
-        "Server-gated features are not opened. Manifest parts apply at patch time.",
+        "analytics, encrypted backup, sports hubs and multi-account vault. Permission " +
+        "diet/payments (AD) is the separate opt-in patch \"NewX: Permission diet and " +
+        "payments off\". " +
+        "Server-gated features are not opened. Only the Swiss <queries> strip applies " +
+        "at patch time.",
     default = false,
 ) {
     unsupportedOnMount(default = false)
@@ -170,11 +172,11 @@ val megaFeaturePackPatch = patch(
 
     newXSettings {
         category(Categories.ADVANCED) {
-            MEGA_TOGGLES.forEachIndexed { index, mega ->
+            MEGA_TOGGLES.forEach { mega ->
                 toggle(
                     id = "newx.advanced.${mega.suffix}",
                     strings = settingStrings("piko_newx_${mega.suffix}"),
-                    order = 700 + index,
+                    order = mega.order,
                     defaultValue = mega.default,
                     rebootApp = mega.reboot,
                 )
@@ -270,12 +272,40 @@ val megaFeaturePackPatch = patch(
                 order = 749,
                 handlerClassDescriptor = "${MEGA_PACKAGE}MegaLocalActions\$CancelPendingPostAction;",
             )
+            // AB entry points (orders 750-753), gated by the AB toggle (718):
+            // real runtime icon switching, on-device ML Kit OCR, the bundled
+            // x-games, and Grok voice component switching. None of these is
+            // forced at patch time any more.
+            action(
+                id = "newx.advanced.mega_app_icon_picker",
+                strings = settingStrings("piko_newx_mega_app_icon_picker"),
+                order = 750,
+                handlerClassDescriptor = "${MEGA_PACKAGE}MegaCosmeticsActions\$AppIconPickerAction;",
+            )
+            action(
+                id = "newx.advanced.mega_ocr_image",
+                strings = settingStrings("piko_newx_mega_ocr_image"),
+                order = 751,
+                handlerClassDescriptor = "${MEGA_PACKAGE}MegaOcr\$OcrImageAction;",
+            )
+            action(
+                id = "newx.advanced.mega_x_games",
+                strings = settingStrings("piko_newx_mega_x_games"),
+                order = 752,
+                handlerClassDescriptor = "${MEGA_PACKAGE}MegaGamesActions\$XGamesAction;",
+            )
+            action(
+                id = "newx.advanced.mega_grok_voice_components",
+                strings = settingStrings("piko_newx_mega_grok_voice_components"),
+                order = 753,
+                handlerClassDescriptor = "${MEGA_PACKAGE}MegaCosmeticsActions\$GrokVoiceAction;",
+            )
             // X 12.53 flag presets, after the 731-734 entry actions.
-            MEGA_1253_TOGGLES.forEachIndexed { index, mega ->
+            MEGA_1253_TOGGLES.forEach { mega ->
                 toggle(
                     id = "newx.advanced.${mega.suffix}",
                     strings = settingStrings("piko_newx_${mega.suffix}"),
-                    order = 735 + index,
+                    order = mega.order,
                     defaultValue = mega.default,
                     rebootApp = mega.reboot,
                 )
@@ -377,66 +407,19 @@ val megaFeaturePackPatch = patch(
         }
         println("Mega pack: WebView calls redirected=$webViewReplaced")
 
-        // Manifest: Q strip <queries>, AD permission diet + payments/KYC
-        // components + Sentry PII off, AB enable icon aliases/Grok voice.
+        // Manifest: Q strip <queries> only. AD permission diet/payments is
+        // the separate opt-in patch (PermissionDietPatch.kt); AB icon
+        // aliases and Grok voice components stay at their manifest default
+        // (disabled) until the user switches them at runtime (orders
+        // 750/753), instead of enabling every launcher alias at patch time.
         var queriesRemoved = 0
-        var permissionsRemoved = 0
-        var componentsDisabled = 0
-        var aliasesEnabled = 0
         document("AndroidManifest.xml").use { document ->
             val manifest = document.documentElement
-
             val queries = manifest.getElementsByTagName("queries")
             for (i in queries.length - 1 downTo 0) {
                 val element = queries.item(i) as Element
                 element.parentNode.removeChild(element)
                 queriesRemoved++
-            }
-
-            val usesPermissions = manifest.getElementsByTagName("uses-permission")
-            for (i in usesPermissions.length - 1 downTo 0) {
-                val element = usesPermissions.item(i) as Element
-                if (element.getAttribute("android:name") in DIET_PERMISSIONS) {
-                    element.parentNode.removeChild(element)
-                    permissionsRemoved++
-                }
-            }
-
-            for (tag in listOf("activity", "activity-alias", "service", "receiver", "provider")) {
-                val elements = manifest.getElementsByTagName(tag)
-                for (i in elements.length - 1 downTo 0) {
-                    val element = elements.item(i) as Element
-                    val name = element.getAttribute("android:name")
-                    when {
-                        PAYMENTS_COMPONENT_PREFIXES.any { name.startsWith(it) } -> {
-                            element.setAttribute("android:enabled", "false")
-                            componentsDisabled++
-                        }
-                        name.startsWith("com.x.appicon.icon") ||
-                            name.contains("grok", ignoreCase = true) &&
-                            (name.contains("voice", ignoreCase = true) ||
-                                name.contains("assistant", ignoreCase = true)) -> {
-                            if (element.getAttribute("android:enabled") == "false") {
-                                element.setAttribute("android:enabled", "true")
-                                aliasesEnabled++
-                            }
-                        }
-                    }
-                }
-            }
-
-            val application = manifest.getElementsByTagName("application").item(0) as? Element
-            if (application != null) {
-                val metaData = application.getElementsByTagName("meta-data")
-                for (i in metaData.length - 1 downTo 0) {
-                    val element = metaData.item(i) as Element
-                    val name = element.getAttribute("android:name")
-                    if (name.contains("sentry", ignoreCase = true) &&
-                        name.contains("pii", ignoreCase = true)
-                    ) {
-                        element.setAttribute("android:value", "false")
-                    }
-                }
             }
             // E undo delay: notification Batalkan/Kirim-sekarang actions
             // target this receiver (explicit intent, exported=false),
@@ -461,10 +444,6 @@ val megaFeaturePackPatch = patch(
                 applicationElement.appendChild(receiver)
             }
         }
-        println(
-            "Mega pack manifest: queriesRemoved=$queriesRemoved " +
-                "permissionsRemoved=$permissionsRemoved componentsDisabled=$componentsDisabled " +
-                "aliasesEnabled=$aliasesEnabled",
-        )
+        println("Mega pack manifest: queriesRemoved=$queriesRemoved")
     }
 }
