@@ -159,6 +159,57 @@ public final class MegaFeatures {
                 "android_home_widgets_enabled",
                 "android_home_widget_calls_enabled",
                 "android_home_widget_scores_enabled");
+
+        // Catalog batch 2026-12-21: RE-verified 12.53 flag presets.
+        flags(enabled(id("mega_catalog_captions"), false), true,
+                "persistent_video_settings_captions_enabled",
+                "persistent_video_settings_auto_advance_enabled",
+                "xlite_immersive_tappable_captions_enabled",
+                "device_captions_enabled");
+        flags(enabled(id("mega_catalog_library"), false), true,
+                "android_library_enabled");
+        // Articles reader/cache/audio only; native composer is excluded
+        // because it may be Premium-gated on the server.
+        flags(enabled(id("mega_catalog_articles_reader"), false), true,
+                "xlite_articles_native_reader_enabled",
+                "xlite_articles_reader_cache_enabled",
+                "xlite_articles_audio_enabled",
+                "xlite_articles_floating_inline_action_bar_enabled",
+                "xlite_articles_composite_article_enabled");
+        flags(enabled(id("mega_catalog_mini_profile"), false), true,
+                "x_lite_profile_mini_profile_enabled",
+                "android_profile_dark_images_edit_enabled",
+                "android_profile_dark_images_fetch_enabled",
+                "android_profile_dark_images_render_enabled");
+        flags(enabled(id("mega_catalog_search_sort"), false), true,
+                "search_latest_tab_sort_dropdown_enabled",
+                "search_features_focus_in_place_enabled",
+                "android_rich_tabs_search_tab_enabled",
+                "android_rich_tabs_explore_tab_enabled");
+        flags(enabled(id("mega_catalog_lean_lowend"), false), true,
+                "low_ram_thread_caps_enabled",
+                "x_lite_profile_mini_profile_low_end_morph_enabled");
+        flags(enabled(id("mega_catalog_gestures"), false), true,
+                "post_swipe_gestures_enabled",
+                "custom_post_swipe_gestures_enabled",
+                "x_android_navigation_tab_gestures_enabled",
+                "x_android_navigation_avatar_swipe_account_switch_enabled");
+        flags(enabled(id("mega_catalog_photo_editor_v2"), false), true,
+                "android_xlite_photo_editor_v2_enabled",
+                "media_upload_video_editor_redesign_enabled",
+                "media_upload_video_editor_captions_edit_enabled",
+                "media_upload_video_editor_text_enabled",
+                "android_composer_quote_post_picker_enabled",
+                "composer_save_draft_alert_enabled");
+        // Offline Hub cache surface only; Offline Videos quota/Premium
+        // gates are not touched.
+        flags(enabled(id("mega_catalog_offline_hub"), false), true,
+                "android_x_lite_offline_hub_enabled",
+                "android_x_lite_offline_hub_trimmed_refresh_enabled");
+        flags(enabled(id("mega_catalog_glass_nav"), false), true,
+                "android_x_lite_glass_bottom_nav_enabled",
+                "android_x_lite_glass_floating_app_bar_enabled",
+                "android_x_lite_persistent_bottom_nav_dm_enabled");
     }
 
     /**

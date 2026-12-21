@@ -375,6 +375,8 @@ private val SETTINGS_STRINGS = linkedMapOf(
     "swipepatches_rotation_summary" to "Fullscreen landscape follows how the phone is held",
     "swipepatches_audio_title" to "Keep audio playing",
     "swipepatches_audio_summary" to "Do not take audio focus from other apps or stop when they play audio",
+    "swipepatches_duck_title" to "Duck other audio",
+    "swipepatches_duck_summary" to "Lower other apps instead of stopping them while an X video plays. Takes precedence over keep audio playing.",
 )
 
 /** Adds the strings above to res/values/strings.xml. Not selectable on its own. */

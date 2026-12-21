@@ -138,6 +138,31 @@ public final class MegaPrivacy {
             "hcaptcha.com",
     };
 
+    /**
+     * Extra telemetry hosts blocked only when the catalog telemetry toggle
+     * (765) is on: Braze/Datadog/Firebase/Grok-analytics/Scribe-adjacent
+     * endpoints from the Leoo0x1 bundle list (GPL-3.0), reimplemented as
+     * host blocking in our interceptor. Scribe itself rides x.com hosts,
+     * so only its dedicated logging hosts are listed here.
+     */
+    private static final String[] TELEMETRY_EXTRA_DOMAINS = {
+            "datadoghq.com",
+            "datadoghq.eu",
+            "browser-intake-datadoghq.com",
+            "firebaseinstallations.googleapis.com",
+            "firebaseremoteconfig.googleapis.com",
+            "crashlytics.com",
+            "sentry.io",
+            "appsflyer.com",
+            "amplitude.com",
+            "segment.io",
+            "segment.com",
+    };
+
+    public static boolean isTelemetryExtraEnabled() {
+        return enabled("newx.advanced.mega_catalog_telemetry_extra", false);
+    }
+
     private static final int MAX_INSPECTED_BODY_BYTES = 256 * 1024;
     private static final int LEAK_LOG_CAPACITY = 128;
 
@@ -276,6 +301,11 @@ public final class MegaPrivacy {
                 if (hostMatches(h, domain)) return true;
             }
         }
+        if (isTelemetryExtraEnabled()) {
+            for (String domain : TELEMETRY_EXTRA_DOMAINS) {
+                if (hostMatches(h, domain)) return true;
+            }
+        }
         if (isSwissPrivacyEnabled()) {
             for (String domain : SWISS_PRIVACY_ONLY_DOMAINS) {
                 if (hostMatches(h, domain)) return true;
@@ -339,7 +369,8 @@ public final class MegaPrivacy {
             boolean antiTracking = isAntiTrackingEnabled();
             boolean killSwitch = isRelayKillSwitchEnabled();
             boolean splitTunnel = isSplitTunnelMediaDirectEnabled();
-            if (!swiss && !antiTracking && !killSwitch && !splitTunnel) {
+            if (!swiss && !antiTracking && !killSwitch && !splitTunnel
+                    && !isTelemetryExtraEnabled()) {
                 return chain.proceed(req);
             }
 
@@ -351,7 +382,7 @@ public final class MegaPrivacy {
             }
 
             // 1) Third-party / tracking hosts: synthetic 204, request never leaves.
-            if ((swiss || antiTracking) && isTrackingHost(host)) {
+            if ((swiss || antiTracking || isTelemetryExtraEnabled()) && isTrackingHost(host)) {
                 recordLeak("blocked-tracking-host", host);
                 return synthetic(req, 204, "No Content", "", "text/plain");
             }

@@ -24,16 +24,44 @@ import android.media.AudioManager;
 public final class AudioFocusBypass {
     private AudioFocusBypass() { }
 
+    private static AudioFocusRequest duckRequest;
+
+    private static boolean duck() {
+        return SwipeSettings.enabledDefaultOff(SwipeSettings.DUCK);
+    }
+
     /** Legacy: AudioManager.requestAudioFocus(listener, streamType, durationHint). */
     public static int requestAudioFocus(AudioManager am,
                                         AudioManager.OnAudioFocusChangeListener listener,
                                         int streamType, int durationHint) {
+        if (duck()) {
+            return am.requestAudioFocus(listener, streamType,
+                    AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK);
+        }
         if (!SwipeSettings.enabled(SwipeSettings.AUDIO)) return am.requestAudioFocus(listener, streamType, durationHint);
         return AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
     }
 
     /** API 26+: AudioManager.requestAudioFocus(AudioFocusRequest). */
     public static int requestAudioFocus(AudioManager am, AudioFocusRequest request) {
+        if (duck()) {
+            try {
+                AudioFocusRequest.Builder builder = new AudioFocusRequest.Builder(
+                        AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK);
+                if (request.getAudioAttributes() != null) {
+                    builder.setAudioAttributes(request.getAudioAttributes());
+                }
+                if (request.getOnAudioFocusChangeListener() != null) {
+                    builder.setOnAudioFocusChangeListener(
+                            request.getOnAudioFocusChangeListener());
+                }
+                builder.setWillPauseWhenDucked(request.willPauseWhenDucked());
+                duckRequest = builder.build();
+                return am.requestAudioFocus(duckRequest);
+            } catch (RuntimeException ignored) {
+                return am.requestAudioFocus(request);
+            }
+        }
         if (!SwipeSettings.enabled(SwipeSettings.AUDIO)) return am.requestAudioFocus(request);
         return AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
     }
@@ -41,12 +69,18 @@ public final class AudioFocusBypass {
     /** Legacy: AudioManager.abandonAudioFocus(listener). Nothing was requested, so nothing to give back. */
     public static int abandonAudioFocus(AudioManager am,
                                         AudioManager.OnAudioFocusChangeListener listener) {
+        if (duck()) return am.abandonAudioFocus(listener);
         if (!SwipeSettings.enabled(SwipeSettings.AUDIO)) return am.abandonAudioFocus(listener);
         return AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
     }
 
     /** API 26+: AudioManager.abandonAudioFocusRequest(AudioFocusRequest). */
     public static int abandonAudioFocusRequest(AudioManager am, AudioFocusRequest request) {
+        if (duck() && duckRequest != null) {
+            int result = am.abandonAudioFocusRequest(duckRequest);
+            duckRequest = null;
+            return result;
+        }
         if (!SwipeSettings.enabled(SwipeSettings.AUDIO)) return am.abandonAudioFocusRequest(request);
         return AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
     }

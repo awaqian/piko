@@ -158,6 +158,9 @@ jobs:
             -e "Bypass country withheld restrictions" \
             -e "NewX: RE feature pack A-AD" \
             -e "NewX: Permission diet and payments off" \
+            -e "NewX: Browse tweet object" \
+            -e "NewX: Server error logging" \
+            -e "NewX: Hide post dividers" \
             -O apiRelayUrl=https://x-relay-ch.goldss1.workers.dev \
             --striplibs=arm64-v8a \
             --continue-on-error \

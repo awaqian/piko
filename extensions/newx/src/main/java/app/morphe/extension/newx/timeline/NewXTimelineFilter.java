@@ -1116,7 +1116,10 @@ private static Object filterTimelineItems(
             boolean filterThread,
             TimelineModelAccess modelAccess
     ) {
+        boolean hideCatalogModules = readBooleanSetting(
+                "newx.advanced.mega_catalog_hide_modules", false);
         boolean needEntryId = hideWhoToFollow || hideDiscoverMore || hideVideosForYou
+                || hideCatalogModules
                 || ((filterTimeline || filterThread)
                 && verifiedTypesToHide != null && !verifiedTypesToHide.isEmpty());
         String entryId = needEntryId ? modelAccess.getModuleEntryId(module) : null;
@@ -1127,6 +1130,9 @@ private static Object filterTimelineItems(
             return FilterResult.remove();
         }
         if (hideVideosForYou && isVideosForYouEntryId(entryId)) {
+            return FilterResult.remove();
+        }
+        if (hideCatalogModules && isCatalogModuleEntryId(entryId)) {
             return FilterResult.remove();
         }
 
@@ -1423,6 +1429,23 @@ private static Object filterTimelineItems(
 
     private static boolean isVideosForYouEntryId(String entryId) {
         return entryId != null && entryId.startsWith(VIDEOS_FOR_YOU_ENTRY_ID_PREFIX);
+    }
+
+    /**
+     * Catalog hide-modules (764): Community Notes / Live Threads / sports
+     * scores / trends / search-relevance modules, matched conservatively on
+     * the module entry id so ordinary posts are never removed. Unknown
+     * entry-id spellings simply do not match (no-op, never a crash).
+     */
+    private static boolean isCatalogModuleEntryId(String entryId) {
+        if (entryId == null) return false;
+        String id = entryId.toLowerCase(Locale.ROOT);
+        return id.contains("community-note") || id.contains("communitynote")
+                || id.contains("birdwatch")
+                || id.contains("live-thread") || id.contains("livethread")
+                || id.contains("sports-score") || id.contains("sportsscore")
+                || id.contains("trends-module") || id.contains("trending-module")
+                || id.contains("search-relevance") || id.contains("find-more");
     }
 
     private static boolean isPromoted(Object item, TimelineModelAccess modelAccess) {

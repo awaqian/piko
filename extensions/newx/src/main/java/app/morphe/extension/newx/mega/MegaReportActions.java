@@ -11,6 +11,14 @@ import android.app.AlertDialog;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
+import android.widget.Toast;
+
+import java.util.List;
+
 import app.morphe.extension.crimera.settings.SettingsActionHandler;
 
 /**
@@ -43,6 +51,60 @@ public final class MegaReportActions {
         @Override
         public void run(Activity activity) {
             showReport(activity, "Relay leak log", MegaPrivacy.leakReport());
+        }
+    }
+
+    /**
+     * "Copy captured media links" (catalog copy-media-link, toggle 766):
+     * copies the direct media URLs captured by the harvest/bulk capture
+     * (toggles 702/719) to the clipboard, one per line.
+     */
+    public static final class CopyMediaLinksAction implements SettingsActionHandler {
+        @Override
+        public void run(Activity activity) {
+            if (activity == null) return;
+            if (!MegaFeatures.enabled("newx.advanced.mega_catalog_copy_media_link", false)) {
+                Toast.makeText(activity,
+                        "Enable the copy media link toggle (766) first",
+                        Toast.LENGTH_SHORT).show();
+                return;
+            }
+            List<String> urls = MegaMedia.capturedUrls();
+            if (urls == null || urls.isEmpty()) {
+                Toast.makeText(activity,
+                        "No captured media yet: enable group media harvest or bulk download, then browse",
+                        Toast.LENGTH_LONG).show();
+                return;
+            }
+            ClipboardManager clipboard = (ClipboardManager)
+                    activity.getSystemService(Context.CLIPBOARD_SERVICE);
+            if (clipboard != null) {
+                clipboard.setPrimaryClip(ClipData.newPlainText(
+                        "media links", String.join("\n", urls)));
+            }
+            Toast.makeText(activity, urls.size() + " media link(s) copied",
+                    Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /**
+     * "Performance diagnostics" (RE 12.53): opens X's own hidden
+     * PerfDiagnosticsActivity inside the app. Own-device data only.
+     */
+    public static final class PerfDiagnosticsAction implements SettingsActionHandler {
+        @Override
+        public void run(Activity activity) {
+            if (activity == null) return;
+            try {
+                Intent intent = new Intent();
+                intent.setClassName(activity.getPackageName(),
+                        "com.x.perfdiagnostics.ui.PerfDiagnosticsActivity");
+                activity.startActivity(intent);
+            } catch (RuntimeException exception) {
+                Toast.makeText(activity,
+                        "PerfDiagnosticsActivity not available in this X build",
+                        Toast.LENGTH_LONG).show();
+            }
         }
     }
 

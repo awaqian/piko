@@ -32,7 +32,7 @@ val newXBrowseObjectPatch =
                         id = "newx.content.browse_tweet_object",
                         strings = settingStrings("piko_newx_browse_tweet_object"),
                         order = 100,
-                        defaultValue = true,
+                        defaultValue = false,
                     )
                 }
             }

@@ -111,6 +111,29 @@ private val MEGA_1253_TOGGLES = listOf(
     MegaToggle("mega1253_home_widgets", 740, false),
 )
 
+// Catalog batch 2026-12-21 (Morphe catalog 289 entries / 206 unique names +
+// X 12.53 RE report): flag presets verified in the 12.53 dex by the RE
+// report, plus live toggles read per request / per timeline pass. All
+// default OFF. Sources/attribution: crimera/piko legacy + dev (GPL-3.0),
+// Leoo0x1/morphe-patches telemetry list (GPL-3.0), rikunode hide-modules
+// idea (GPL-3.0); implementation is original to this fork, no old-version
+// fingerprints ported.
+private val MEGA_CATALOG_TOGGLES = listOf(
+    MegaToggle("mega_catalog_captions", 754, false),
+    MegaToggle("mega_catalog_library", 755, false),
+    MegaToggle("mega_catalog_articles_reader", 756, false),
+    MegaToggle("mega_catalog_mini_profile", 757, false),
+    MegaToggle("mega_catalog_search_sort", 758, false),
+    MegaToggle("mega_catalog_lean_lowend", 759, false),
+    MegaToggle("mega_catalog_gestures", 760, false),
+    MegaToggle("mega_catalog_photo_editor_v2", 761, false),
+    MegaToggle("mega_catalog_offline_hub", 762, false),
+    MegaToggle("mega_catalog_glass_nav", 763, false),
+    MegaToggle("mega_catalog_hide_modules", 764, false),
+    MegaToggle("mega_catalog_telemetry_extra", 765, false, reboot = false),
+    MegaToggle("mega_catalog_copy_media_link", 766, false, reboot = false),
+)
+
 private object MegaOkHttpBuilderBuildFingerprint : Fingerprint(
     definingClass = "Lokhttp3/OkHttpClient\$Builder;",
     name = "build",
@@ -301,6 +324,27 @@ val megaFeaturePackPatch = patch(
                 handlerClassDescriptor = "${MEGA_PACKAGE}MegaCosmeticsActions\$GrokVoiceAction;",
             )
             // X 12.53 flag presets, after the 731-734 entry actions.
+            MEGA_CATALOG_TOGGLES.forEach { mega ->
+                toggle(
+                    id = "newx.advanced.${mega.suffix}",
+                    strings = settingStrings("piko_newx_${mega.suffix}"),
+                    order = mega.order,
+                    defaultValue = mega.default,
+                    rebootApp = mega.reboot,
+                )
+            }
+            action(
+                id = "newx.advanced.mega_catalog_copy_media_links",
+                strings = settingStrings("piko_newx_mega_catalog_copy_media_links"),
+                order = 767,
+                handlerClassDescriptor = "${MEGA_PACKAGE}MegaReportActions\$CopyMediaLinksAction;",
+            )
+            action(
+                id = "newx.advanced.mega_catalog_perf_diagnostics",
+                strings = settingStrings("piko_newx_mega_catalog_perf_diagnostics"),
+                order = 768,
+                handlerClassDescriptor = "${MEGA_PACKAGE}MegaReportActions\$PerfDiagnosticsAction;",
+            )
             MEGA_1253_TOGGLES.forEach { mega ->
                 toggle(
                     id = "newx.advanced.${mega.suffix}",

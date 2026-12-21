@@ -91,7 +91,7 @@ val newXServerLoggingPatch =
                         id = "newx.advanced.debug_tools.server_logging",
                         strings = settingStrings("piko_newx_server_logging"),
                         order = 150,
-                        defaultValue = true,
+                        defaultValue = false,
                     )
                     action(
                         id = "newx.advanced.debug_tools.save_server_logs",

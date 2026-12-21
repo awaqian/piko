@@ -25,6 +25,7 @@ public final class SwipeSettings {
     public static final String AMBIENT = "swipepatches.ambient";
     public static final String ROTATION = "swipepatches.rotation";
     public static final String AUDIO = "swipepatches.keep_audio";
+    public static final String DUCK = "swipepatches.duck_other_audio";
 
     private static final String REGISTRY = "app.morphe.extension.crimera.settings.SettingsRegistry";
     private static final String SHARED_UTILS = "app.morphe.extension.shared.Utils";
@@ -38,6 +39,19 @@ public final class SwipeSettings {
     private static Method getBoolean;
 
     // ---------------------------------------------------------------- read
+
+    /** True only when explicitly switched on (duck defaults OFF). */
+    public static boolean enabledDefaultOff(String id) {
+        try {
+            if (getBoolean == null) {
+                Class<?> reg = registryClass();
+                getBoolean = reg.getMethod("getBooleanOrDefault", String.class, boolean.class);
+            }
+            return (Boolean) getBoolean.invoke(null, id, Boolean.FALSE);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
 
     /** True when the switch is on. Defaults to on when the settings were not registered. */
     public static boolean enabled(String id) {
@@ -72,6 +86,8 @@ public final class SwipeSettings {
 
             group(reg, GROUP_AUDIO, "swipepatches_group_audio_title", "swipepatches_group_audio_summary", 200);
             toggle(reg, GROUP_AUDIO, AUDIO, "swipepatches_audio_title", "swipepatches_audio_summary", 100);
+            toggle(reg, GROUP_AUDIO, DUCK, "swipepatches_duck_title", "swipepatches_duck_summary", 200);
+            call(reg, "configureToggle", new Class<?>[]{String.class, boolean.class, boolean.class}, DUCK, Boolean.FALSE, Boolean.FALSE);
         } catch (Throwable t) {
             try { android.util.Log.d("XSwipe", "settings: register failed: " + t); } catch (Throwable ignored) { }
         }
@@ -107,6 +123,7 @@ public final class SwipeSettings {
             "swipepatches_ambient_title", "swipepatches_ambient_summary",
             "swipepatches_rotation_title", "swipepatches_rotation_summary",
             "swipepatches_audio_title", "swipepatches_audio_summary",
+            "swipepatches_duck_title", "swipepatches_duck_summary",
     };
 
     /** Same check Piko makes when it freezes the registry, done first so a problem cannot break startup. */
