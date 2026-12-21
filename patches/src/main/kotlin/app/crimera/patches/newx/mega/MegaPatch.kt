@@ -14,6 +14,8 @@ import app.crimera.patches.newx.models.requireBridge
 import app.crimera.patches.newx.models.resolvedNewXTimelineModels
 import app.crimera.patches.newx.settings.Categories
 import app.crimera.patches.newx.settings.newXSettings
+import app.crimera.patches.newx.timeline.newXTimelineFilterPatch
+import app.crimera.patches.newx.timeline.postfilter.newXTimelineTextModelAdapterPatch
 import app.crimera.patches.newx.utils.Constants.COMPATIBILITY_NEW_X
 import app.crimera.patches.newx.utils.unsupportedOnMount
 import app.crimera.patches.settings.action
@@ -134,6 +136,18 @@ private val MEGA_CATALOG_TOGGLES = listOf(
     MegaToggle("mega_catalog_copy_media_link", 766, false, reboot = false),
 )
 
+// Batch D (orders 840-853): local timeline-post cache (anti-delete), user
+// HTTPS webhook for newly seen posts, auto-archive of registered accounts'
+// media, plus cache actions. All default OFF, read live per timeline pass.
+// Capture rides NewXTimelineFilter.filterTimelineItems, so the pack depends
+// on newXTimelineFilterPatch (hook + id/module bridges) and
+// newXTimelineTextModelAdapterPatch (text/author/replied bridges).
+private val MEGA_BATCHD_TOGGLES = listOf(
+    MegaToggle("mega_batchd_anti_delete", 840, false, reboot = false),
+    MegaToggle("mega_batchd_webhook", 841, false, reboot = false),
+    MegaToggle("mega_batchd_auto_archive", 842, false, reboot = false),
+)
+
 private object MegaOkHttpBuilderBuildFingerprint : Fingerprint(
     definingClass = "Lokhttp3/OkHttpClient\$Builder;",
     name = "build",
@@ -191,6 +205,9 @@ val megaFeaturePackPatch = patch(
         featureFlagPatch,
         newXTimelineModelResolutionPatch,
         customizeNewXInlineActionsPatch,
+        // Batch D capture: timeline pass hook + post text/author bridges.
+        newXTimelineFilterPatch,
+        newXTimelineTextModelAdapterPatch,
     )
 
     newXSettings {
@@ -491,6 +508,82 @@ val megaFeaturePackPatch = patch(
                 order = 828,
                 handlerClassDescriptor =
                     "${MEGA_PACKAGE}MegaBatchExtras\$AppLockNowAction;",
+            )
+            // Batch D toggles (840-842) + actions (843-853), all default OFF.
+            MEGA_BATCHD_TOGGLES.forEach { mega ->
+                toggle(
+                    id = "newx.advanced.${mega.suffix}",
+                    strings = settingStrings("piko_newx_${mega.suffix}"),
+                    order = mega.order,
+                    defaultValue = mega.default,
+                    rebootApp = mega.reboot,
+                )
+            }
+            action(
+                id = "newx.advanced.mega_batchd_view_cache",
+                strings = settingStrings("piko_newx_mega_batchd_view_cache"),
+                order = 843,
+                handlerClassDescriptor = "${MEGA_PACKAGE}MegaBatchDActions\$ViewCacheAction;",
+            )
+            action(
+                id = "newx.advanced.mega_batchd_search_cache",
+                strings = settingStrings("piko_newx_mega_batchd_search_cache"),
+                order = 844,
+                handlerClassDescriptor = "${MEGA_PACKAGE}MegaBatchDActions\$SearchCacheAction;",
+            )
+            action(
+                id = "newx.advanced.mega_batchd_edit_diff",
+                strings = settingStrings("piko_newx_mega_batchd_edit_diff"),
+                order = 845,
+                handlerClassDescriptor = "${MEGA_PACKAGE}MegaBatchDActions\$EditDiffAction;",
+            )
+            action(
+                id = "newx.advanced.mega_batchd_export_json",
+                strings = settingStrings("piko_newx_mega_batchd_export_json"),
+                order = 846,
+                handlerClassDescriptor = "${MEGA_PACKAGE}MegaBatchDActions\$ExportJsonAction;",
+            )
+            action(
+                id = "newx.advanced.mega_batchd_export_csv",
+                strings = settingStrings("piko_newx_mega_batchd_export_csv"),
+                order = 847,
+                handlerClassDescriptor = "${MEGA_PACKAGE}MegaBatchDActions\$ExportCsvAction;",
+            )
+            action(
+                id = "newx.advanced.mega_batchd_export_rss",
+                strings = settingStrings("piko_newx_mega_batchd_export_rss"),
+                order = 848,
+                handlerClassDescriptor = "${MEGA_PACKAGE}MegaBatchDActions\$ExportRssAction;",
+            )
+            action(
+                id = "newx.advanced.mega_batchd_summary",
+                strings = settingStrings("piko_newx_mega_batchd_summary"),
+                order = 849,
+                handlerClassDescriptor = "${MEGA_PACKAGE}MegaBatchDActions\$SummaryAction;",
+            )
+            action(
+                id = "newx.advanced.mega_batchd_snapshot",
+                strings = settingStrings("piko_newx_mega_batchd_snapshot"),
+                order = 850,
+                handlerClassDescriptor = "${MEGA_PACKAGE}MegaBatchDActions\$SnapshotAction;",
+            )
+            action(
+                id = "newx.advanced.mega_batchd_archive_accounts",
+                strings = settingStrings("piko_newx_mega_batchd_archive_accounts"),
+                order = 851,
+                handlerClassDescriptor = "${MEGA_PACKAGE}MegaBatchDActions\$ArchiveAccountsAction;",
+            )
+            action(
+                id = "newx.advanced.mega_batchd_webhook_setup",
+                strings = settingStrings("piko_newx_mega_batchd_webhook_setup"),
+                order = 852,
+                handlerClassDescriptor = "${MEGA_PACKAGE}MegaBatchDActions\$WebhookSetupAction;",
+            )
+            action(
+                id = "newx.advanced.mega_batchd_clear_cache",
+                strings = settingStrings("piko_newx_mega_batchd_clear_cache"),
+                order = 853,
+                handlerClassDescriptor = "${MEGA_PACKAGE}MegaBatchDActions\$ClearCacheAction;",
             )
         }
     }

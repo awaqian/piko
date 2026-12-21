@@ -12,6 +12,7 @@ import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
 
 import app.morphe.extension.newx.filteredreplies.FilteredRepliesStore;
+import app.morphe.extension.newx.mega.MegaBatchD;
 import app.morphe.extension.newx.settings.NewXLogger;
 import app.morphe.extension.crimera.settings.SettingsRegistry;
 import app.morphe.extension.newx.postfilter.PostFilterMatcher;
@@ -129,6 +130,10 @@ public final class NewXTimelineFilter {
     /** Applies all selected timeline filters in one traversal of the immutable item tree. */
     public static Object filterTimelineItems(Object timelineItems) {
         if (timelineItems == null) return null;
+
+        // Batch D (orders 840-842): local cache / webhook / auto-archive
+        // capture rides this pass; no-op unless a Batch D toggle is on.
+        MegaBatchD.onTimelineItems(timelineItems);
 
         boolean filterPromotedItems = readBooleanSetting(
                 "newx.content.filter_promoted_posts",
@@ -1516,6 +1521,50 @@ private static Object filterTimelineItems(
 
     private static Object getEventSummaryPromotedMetadata(Object eventSummary) {
         return null;
+    }
+
+    // Batch D accessors over the patch-time bridges below. The bridges are
+    // release stubs until newXTimelineModelAdapterPatch (id/module) and
+    // newXTimelineTextModelAdapterPatch (text/author/replied) rewrite them,
+    // both pulled in by the Mega pack's dependsOn.
+    public static boolean batchDIsModuleItem(Object value) {
+        return value != null && isTimelineModuleItem(value);
+    }
+
+    public static boolean batchDIsPost(Object value) {
+        return value != null && isTimelinePost(value);
+    }
+
+    public static boolean batchDIsModule(Object value) {
+        return value != null && isTimelineModule(value);
+    }
+
+    public static Object batchDModuleItem(Object wrapper) {
+        return getModuleItem(wrapper);
+    }
+
+    public static List<?> batchDModuleChildren(Object module) {
+        return getModuleInnerContent(module);
+    }
+
+    public static String batchDPostId(Object post) {
+        return NewXUtils.identifierToString(getPostId(post));
+    }
+
+    public static String batchDPostText(Object post) {
+        return getPostText(post);
+    }
+
+    public static String batchDAuthorScreenName(Object post) {
+        return getPostAuthorScreenName(post);
+    }
+
+    public static String batchDAuthorId(Object post) {
+        return getPostAuthorId(post);
+    }
+
+    public static String batchDRepliedPostId(Object post) {
+        return NewXUtils.identifierToString(getPostRepliedPostId(post));
     }
 
     private static boolean isTimelineModuleItem(Object value) {
