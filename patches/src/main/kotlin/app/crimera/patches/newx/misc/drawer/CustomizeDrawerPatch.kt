@@ -38,6 +38,7 @@ import app.crimera.patches.newx.utils.Constants.DRAWER_TAB_OPENER_DESCRIPTOR
 import app.crimera.patches.newx.utils.Constants.PIKO_SETTINGS_ICON_DESCRIPTOR
 import app.crimera.patches.newx.utils.Constants.SETTINGS_REGISTRY_DESCRIPTOR
 import app.crimera.patches.common.hasComposeShape
+import app.crimera.patches.common.isAssignableTo
 import app.crimera.patches.common.parameterDescriptors
 import app.crimera.bytecode.Block
 import app.crimera.bytecode.RegisterLimit
@@ -566,7 +567,10 @@ private fun resolveItemDrawerTabNavigation(
     // callback. Through 12.50 the Communities branch fed COMMUNITIES to that callback
     // inline; 12.51 extracted that branch into a helper, leaving SPACES as the only
     // navigation enum the handler itself feeds to the callback. Either read proves the
-    // same callback, component fields, and close call resolved below.
+    // same callback, component fields, and close call resolved below. 12.53 types the
+    // callback field as the concrete lambda class instead of Function1, so the invoke
+    // is virtual on that class; the enum data-flow proof and the Function1
+    // assignability check below keep the match semantic.
     fun tabNavigationFingerprint(enumEntry: String) = Fingerprint(
         definingClass = "Lcom/x/main/landing/",
         parameters = listOf(itemType),
@@ -576,11 +580,10 @@ private fun resolveItemDrawerTabNavigation(
             fieldAccess(opcode = Opcode.SGET_OBJECT, definingClass = communitiesItem, type = communitiesItem),
             fieldAccess(opcode = Opcode.SGET_OBJECT, definingClass = tabData.navigationType, name = enumEntry),
             methodCall(
-                definingClass = FUNCTION1_DESCRIPTOR,
                 name = "invoke",
                 parameters = listOf(OBJECT_DESCRIPTOR),
                 returnType = OBJECT_DESCRIPTOR,
-                opcodes = INVOKE_INTERFACE_OPCODES,
+                opcodes = INVOKE_INTERFACE_OPCODES + listOf(Opcode.INVOKE_VIRTUAL, Opcode.INVOKE_VIRTUAL_RANGE),
             ),
         ),
     )
@@ -622,7 +625,9 @@ private fun resolveItemDrawerTabNavigation(
     val closeArgumentField = method.closeEventFields(close, closeArgument).let { fields ->
         requireExactlyOne("NewX drawer close event in $method", fields)
     }
-    if (tabChangeField.type != FUNCTION1_DESCRIPTOR || closeField.type != closeMethod.definingClass) {
+    if (!isAssignableTo(tabChangeField.type, FUNCTION1_DESCRIPTOR) ||
+        closeField.type != closeMethod.definingClass
+    ) {
         throw PatchException("NewX item drawer tab-change or close receiver has changed type in $method")
     }
     return DrawerTabNavigation(

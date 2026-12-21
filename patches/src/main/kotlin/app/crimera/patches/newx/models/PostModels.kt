@@ -699,6 +699,15 @@ private fun Method.hasInlineActionCollectionResultFlow(
             }
         } else {
             updateObjectAliases(instruction, valueRegisters)
+            // 12.53 rewrites some entries in place: a branch constructs a fresh entry
+            // (for example the Dislike/UndoDislike swap) and moves it over the loop
+            // register before the copy factory and the ArrayList add. A freshly
+            // allocated entry is entry-valued, so the move keeps the register tracked.
+            if (instruction.opcode == Opcode.NEW_INSTANCE &&
+                instruction.getReference<TypeReference>()?.type == elementType
+            ) {
+                (instruction as? OneRegisterInstruction)?.registerA?.let(valueRegisters::add)
+            }
         }
     }
     return consumerIndices.size == 1

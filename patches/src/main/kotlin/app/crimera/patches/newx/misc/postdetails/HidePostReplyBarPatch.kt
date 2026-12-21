@@ -27,6 +27,7 @@ import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
+import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OffsetInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
@@ -52,10 +53,28 @@ internal data class MediaInlineComposerFactoryGate(
     val factoryRegister: Int,
 )
 
+/**
+ * 12.53 gate: `if (flag || lazy.value != null) create slot else slot = null`. Jumping from
+ * [ifNezIndex] over [skipCount] original instructions lands on the native null-slot path.
+ */
+internal data class MediaInlineComposerLazyGate(
+    val ifNezIndex: Int,
+    val skipCount: Int,
+)
+
 internal fun resolveMediaInlineComposerFactoryGate(
     ownerType: String,
     instructions: List<Instruction>,
-): MediaInlineComposerFactoryGate {
+): MediaInlineComposerFactoryGate =
+    requireExactlyOne(
+        "NewX media inline-composer factory gate",
+        mediaInlineComposerFactoryGateCandidates(ownerType, instructions),
+    ) { "ifEqzIndex=${it.ifEqzIndex}, reg=v${it.factoryRegister}" }
+
+private fun mediaInlineComposerFactoryGateCandidates(
+    ownerType: String,
+    instructions: List<Instruction>,
+): List<MediaInlineComposerFactoryGate> {
     val offsets = IntArray(instructions.size)
     var runningOffset = 0
     for (index in instructions.indices) {
@@ -100,8 +119,120 @@ internal fun resolveMediaInlineComposerFactoryGate(
         }
     }
 
-    return requireExactlyOne("NewX media inline-composer factory gate", candidates.distinct()) {
-        "ifEqzIndex=${it.ifEqzIndex}, reg=v${it.factoryRegister}"
+    return candidates.distinct()
+}
+
+private const val LAZY_DESCRIPTOR = "Lkotlin/Lazy;"
+
+/**
+ * Resolves the 12.53 media gate: a boolean owner field or a non-null owner Lazy value
+ * creates the inline-composer slot, otherwise the slot value stays null and control jumps
+ * past the slot construction. Both branches target the same creation block, which loads
+ * [INLINE_COMPOSER_SLOT_TAG].
+ */
+internal fun resolveMediaInlineComposerLazyGate(
+    ownerType: String,
+    instructions: List<Instruction>,
+): MediaInlineComposerLazyGate {
+    val offsets = IntArray(instructions.size)
+    var runningOffset = 0
+    for (index in instructions.indices) {
+        offsets[index] = runningOffset
+        runningOffset += instructions[index].codeUnits
+    }
+    val indexByOffset = offsets.withIndex().associate { (index, offset) -> offset to index }
+    val stringIndex =
+        requireExactlyOne(
+            "Media $INLINE_COMPOSER_SLOT_TAG string",
+            instructions.indices.filter { index ->
+                val insn = instructions[index]
+                (insn.opcode == Opcode.CONST_STRING || insn.opcode == Opcode.CONST_STRING_JUMBO) &&
+                    (insn as? ReferenceInstruction)?.reference?.toString() == INLINE_COMPOSER_SLOT_TAG
+            },
+        ) { "index=$it" }
+
+    fun provenOwnerFieldLoad(
+        opcode: Opcode,
+        fieldType: (FieldReference) -> Boolean,
+        beforeIndex: Int,
+        register: Int,
+    ): Boolean =
+        (0 until beforeIndex).any { igetIdx ->
+            val iget = instructions[igetIdx]
+            if (iget.opcode != opcode) return@any false
+            val field = (iget as? ReferenceInstruction)?.reference as? FieldReference ?: return@any false
+            field.definingClass == ownerType &&
+                fieldType(field) &&
+                instructions.valueReachesRegister(
+                    igetIdx,
+                    (iget as TwoRegisterInstruction).registerA,
+                    beforeIndex,
+                    register,
+                )
+        }
+
+    val candidates = mutableListOf<MediaInlineComposerLazyGate>()
+    for (ifIdx in 0 until stringIndex) {
+        val flagBranch = instructions[ifIdx]
+        if (flagBranch.opcode != Opcode.IF_NEZ) continue
+        val creationOffset = offsets[ifIdx] + (flagBranch as OffsetInstruction).codeOffset
+        val creationIndex = indexByOffset[creationOffset] ?: continue
+        if (creationIndex !in (ifIdx + 1) until stringIndex) continue
+        val flagRegister = (flagBranch as OneRegisterInstruction).registerA
+        if (!provenOwnerFieldLoad(Opcode.IGET_BOOLEAN, { it.type == "Z" }, ifIdx, flagRegister)) continue
+
+        val lazyCall = instructions.getOrNull(ifIdx + 1) ?: continue
+        if (lazyCall.opcode != Opcode.INVOKE_INTERFACE && lazyCall.opcode != Opcode.INVOKE_INTERFACE_RANGE) {
+            continue
+        }
+        val lazyMethod = (lazyCall as? ReferenceInstruction)?.reference as? MethodReference ?: continue
+        if (lazyMethod.definingClass != LAZY_DESCRIPTOR ||
+            lazyMethod.name != "getValue" ||
+            lazyMethod.parameterTypes.isNotEmpty() ||
+            lazyMethod.returnType != "Ljava/lang/Object;"
+        ) {
+            continue
+        }
+        val lazyReceiver =
+            when (lazyCall) {
+                is FiveRegisterInstruction -> lazyCall.registerC
+                is RegisterRangeInstruction -> lazyCall.startRegister
+                else -> continue
+            }
+        if (!provenOwnerFieldLoad(Opcode.IGET_OBJECT, { it.type == LAZY_DESCRIPTOR }, ifIdx, lazyReceiver)) {
+            continue
+        }
+        val lazyResult = instructions.getOrNull(ifIdx + 2) ?: continue
+        if (lazyResult.opcode != Opcode.MOVE_RESULT_OBJECT) continue
+        val lazyResultRegister = (lazyResult as OneRegisterInstruction).registerA
+        val lazyBranch = instructions.getOrNull(ifIdx + 3) ?: continue
+        if (lazyBranch.opcode != Opcode.IF_NEZ ||
+            (lazyBranch as OneRegisterInstruction).registerA != lazyResultRegister ||
+            offsets[ifIdx + 3] + (lazyBranch as OffsetInstruction).codeOffset != creationOffset
+        ) {
+            continue
+        }
+        // Native null path: stage `this`, zero the slot value, jump past construction.
+        val nullPathIndices = (ifIdx + 4..ifIdx + 6).filter { it in instructions.indices }
+        if (nullPathIndices.size != 3) continue
+        val zeroesSlot =
+            nullPathIndices.any { index ->
+                val insn = instructions[index]
+                insn.opcode == Opcode.CONST_4 &&
+                    (insn as? NarrowLiteralInstruction)?.narrowLiteral == 0
+            }
+        val jumpsPastSlot =
+            nullPathIndices.any { index ->
+                val insn = instructions[index]
+                insn.opcode in setOf(Opcode.GOTO, Opcode.GOTO_16, Opcode.GOTO_32) &&
+                    offsets[index] + (insn as OffsetInstruction).codeOffset > offsets[stringIndex]
+            }
+        if (zeroesSlot && jumpsPastSlot) {
+            candidates += MediaInlineComposerLazyGate(ifNezIndex = ifIdx, skipCount = 4)
+        }
+    }
+    return requireExactlyOne("NewX media inline-composer lazy gate", candidates.distinct()) {
+        "ifNezIndex=${it.ifNezIndex}, skipCount=${it.skipCount}"
     }
 }
 
@@ -322,7 +453,9 @@ val newXHidePostReplyBarPatch =
 
             // Part B: Media viewer checks whether its minimal-composer factory field is non-null before
             // constructing "inline-composer-slot"; zeroing that local right before if-eqz skips slot
-            // initialization while preserving Media navigationBars gesture padding.
+            // initialization while preserving Media navigationBars gesture padding. 12.53 gates on
+            // `flag || lazy.value != null` instead; jumping to its native null-slot path has the
+            // same effect.
             val mediaInit =
                 requireExactlyOne(
                     "NewX Media inline-composer-slot constructor",
@@ -331,27 +464,55 @@ val newXHidePostReplyBarPatch =
             val mediaOwner = mutableClassDefBy(mediaInit.classDef.type)
             val (expandedMediaInit, mediaSettingRegister) =
                 mediaOwner.expandWithReservedByteRegister(mediaInit.method)
-            val gate =
-                resolveMediaInlineComposerFactoryGate(
+            val mediaInstructions = expandedMediaInit.instructions.toList()
+            val factoryGates =
+                mediaInlineComposerFactoryGateCandidates(
                     ownerType = mediaInit.classDef.type,
-                    instructions = expandedMediaInit.instructions.toList(),
+                    instructions = mediaInstructions,
                 )
-            if (gate.factoryRegister !in 0..15) {
+            if (factoryGates.size > 1) {
                 throw PatchException(
-                    "Media inline-composer factory register out of 4-bit range: v${gate.factoryRegister}",
+                    "Expected exactly one NewX media inline-composer factory gate, " +
+                        "found ${factoryGates.size}: $factoryGates",
                 )
             }
-            expandedMediaInit.insertHook(index = gate.ifEqzIndex, relocateBranchTargets = true) {
-                constString(mediaSettingRegister, hidePostReplyBar.id)
-                invokeStatic(
-                    methodReference(
-                        "$SETTINGS_REGISTRY_DESCRIPTOR->getBooleanOrDefault(Ljava/lang/String;)Z",
-                    ),
-                    mediaSettingRegister,
-                )
-                moveResult(mediaSettingRegister, "Z")
-                ifEqz(mediaSettingRegister, Target.Original)
-                constInt(gate.factoryRegister, 0)
+            val factoryGate = factoryGates.singleOrNull()
+            if (factoryGate != null) {
+                if (factoryGate.factoryRegister !in 0..15) {
+                    throw PatchException(
+                        "Media inline-composer factory register out of 4-bit range: " +
+                            "v${factoryGate.factoryRegister}",
+                    )
+                }
+                expandedMediaInit.insertHook(index = factoryGate.ifEqzIndex, relocateBranchTargets = true) {
+                    constString(mediaSettingRegister, hidePostReplyBar.id)
+                    invokeStatic(
+                        methodReference(
+                            "$SETTINGS_REGISTRY_DESCRIPTOR->getBooleanOrDefault(Ljava/lang/String;)Z",
+                        ),
+                        mediaSettingRegister,
+                    )
+                    moveResult(mediaSettingRegister, "Z")
+                    ifEqz(mediaSettingRegister, Target.Original)
+                    constInt(factoryGate.factoryRegister, 0)
+                }
+            } else {
+                val lazyGate =
+                    resolveMediaInlineComposerLazyGate(
+                        ownerType = mediaInit.classDef.type,
+                        instructions = mediaInstructions,
+                    )
+                expandedMediaInit.insertHook(index = lazyGate.ifNezIndex, relocateBranchTargets = true) {
+                    constString(mediaSettingRegister, hidePostReplyBar.id)
+                    invokeStatic(
+                        methodReference(
+                            "$SETTINGS_REGISTRY_DESCRIPTOR->getBooleanOrDefault(Ljava/lang/String;)Z",
+                        ),
+                        mediaSettingRegister,
+                    )
+                    moveResult(mediaSettingRegister, "Z")
+                    ifNez(mediaSettingRegister, Target.AfterOriginal(lazyGate.skipCount))
+                }
             }
         }
     }
