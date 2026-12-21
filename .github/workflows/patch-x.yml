@@ -221,6 +221,15 @@ jobs:
               "MegaCosmeticsActions",
               "MegaOcr",
               "MegaGamesActions",
+              "Hemat Kuota",
+              "MegaQuota",
+              "piko_newx_quota_video_cap_title",
+              "MegaPostDetails",
+              "piko_newx_mega_post_details_title",
+              "MegaBatchMl",
+              "MegaBatchD",
+              "MegaExtra",
+              "mega_extra_ghost_compose",
           ]
           found = {n: [] for n in needles}
           for name in z.namelist():
