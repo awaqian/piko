@@ -121,22 +121,38 @@ public final class MegaFeatures {
         // not duplicate those flags.
     }
 
-    /** Install mega interceptors at the front of every OkHttp client. */
+    /**
+     * Install mega interceptors on every OkHttp client, always BEFORE the
+     * Swiss relay interceptor if it is already installed: the relay rewrite
+     * must stay the last application interceptor (after X auth), and the
+     * mega privacy kill-switch must see the relayed host, not block it.
+     */
     public static void configureOkHttpBuilder(OkHttpClient.Builder builder) {
         if (builder == null) return;
         try {
             List<Interceptor> application = builder.interceptors();
             if (application == null) return;
-            addOnce(application, MegaPrivacy.INTERCEPTOR);
-            addOnce(application, MegaMedia.INTERCEPTOR);
-            addOnce(application, MegaLocal.INTERCEPTOR);
+            addOnceBeforeRelay(application, MegaPrivacy.INTERCEPTOR);
+            addOnceBeforeRelay(application, MegaMedia.INTERCEPTOR);
+            addOnceBeforeRelay(application, MegaLocal.INTERCEPTOR);
         } catch (Throwable ignored) { }
     }
 
-    private static void addOnce(List<Interceptor> list, Interceptor interceptor) {
+    private static void addOnceBeforeRelay(List<Interceptor> list, Interceptor interceptor) {
         for (Interceptor existing : list) {
             if (existing == interceptor) return;
         }
-        list.add(interceptor);
+        int relayIndex = -1;
+        for (int i = 0; i < list.size(); i++) {
+            if (list.get(i) instanceof app.morphe.extension.newx.swissprofile.SwissRelayAllHostsInterceptor) {
+                relayIndex = i;
+                break;
+            }
+        }
+        if (relayIndex >= 0) {
+            list.add(relayIndex, interceptor);
+        } else {
+            list.add(interceptor);
+        }
     }
 }

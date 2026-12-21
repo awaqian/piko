@@ -577,7 +577,8 @@ public final class MegaMedia {
      * needs a session will fail here exactly like it would on the VM (spike 1).
      * A manifest .txt and .json are written into the same folder.
      */
-    public static void downloadAllCaptured(Context context) {
+    /** Returns how many captured URLs were queued for download. */
+    public static int downloadAllCaptured(Context context) {
         final Context appContext = context != null ? context.getApplicationContext() : Utils.getContext();
         final List<String> urls = capturedUrls();
         Thread thread = new Thread(() -> {
@@ -608,6 +609,24 @@ public final class MegaMedia {
         }, "piko-mega-bulk");
         thread.setDaemon(true);
         thread.start();
+        return urls.size();
+    }
+
+    /**
+     * Entry point for the Settings action: writes manifest.txt + manifest.json
+     * for every captured URL into Downloads/piko-bulk without downloading.
+     * Returns the captured count, or -1 when no writable folder exists.
+     * XChat ton.x.com entries stay ciphertext URLs; nothing here decrypts them.
+     */
+    public static int exportManifest(Context context) {
+        Context appContext = context != null ? context.getApplicationContext() : Utils.getContext();
+        List<String> urls = capturedUrls();
+        File folder = bulkFolder(appContext);
+        if (folder == null) {
+            return -1;
+        }
+        writeBulkManifests(folder, urls);
+        return urls.size();
     }
 
     private static File bulkFolder(Context context) {

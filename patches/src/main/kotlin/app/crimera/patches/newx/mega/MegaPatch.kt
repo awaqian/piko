@@ -9,6 +9,7 @@ import app.crimera.patches.newx.settings.Categories
 import app.crimera.patches.newx.settings.newXSettings
 import app.crimera.patches.newx.utils.Constants.COMPATIBILITY_NEW_X
 import app.crimera.patches.newx.utils.unsupportedOnMount
+import app.crimera.patches.settings.action
 import app.crimera.patches.settings.settingStrings
 import app.crimera.patches.settings.toggle
 import app.morphe.patcher.Fingerprint
@@ -51,10 +52,10 @@ private val MEGA_TOGGLES = listOf(
     MegaToggle("mega_pip_audio_only", false),
     MegaToggle("mega_debug_menu", false),
     MegaToggle("mega_grok_auto_translate", false),
-    MegaToggle("mega_video_quality_4k", false, reboot = false),
+    MegaToggle("mega_video_quality_4k", false),
     MegaToggle("mega_copy_text", true, reboot = false),
     MegaToggle("mega_hide_metrics", false, reboot = false),
-    MegaToggle("mega_dm_ghost", false, reboot = false),
+    MegaToggle("mega_dm_ghost", false),
     MegaToggle("mega_undo_delay", false, reboot = false),
     MegaToggle("mega_spaces_extras", false),
     MegaToggle("mega_xchat_extras", false),
@@ -147,6 +148,38 @@ val megaFeaturePackPatch = patch(
                     rebootApp = mega.reboot,
                 )
             }
+            // Entry points for captured group-chat / bulk media, directly
+            // after the mega toggles. Without these the harvest store had
+            // no UI caller at all.
+            action(
+                id = "newx.advanced.mega_download_all_captured_media",
+                strings = settingStrings("piko_newx_mega_download_all_captured_media"),
+                order = 731,
+                handlerClassDescriptor =
+                    "${MEGA_PACKAGE}MegaMediaActions\$DownloadAllCapturedAction;",
+            )
+            action(
+                id = "newx.advanced.mega_export_captured_manifest",
+                strings = settingStrings("piko_newx_mega_export_captured_manifest"),
+                order = 732,
+                handlerClassDescriptor =
+                    "${MEGA_PACKAGE}MegaMediaActions\$ExportManifestAction;",
+            )
+            // Report entry points that previously had no UI caller.
+            action(
+                id = "newx.advanced.mega_show_relay_leak_log",
+                strings = settingStrings("piko_newx_mega_show_relay_leak_log"),
+                order = 733,
+                handlerClassDescriptor =
+                    "${MEGA_PACKAGE}MegaReportActions\$LeakReportAction;",
+            )
+            action(
+                id = "newx.advanced.mega_show_visibility_report",
+                strings = settingStrings("piko_newx_mega_show_visibility_report"),
+                order = 734,
+                handlerClassDescriptor =
+                    "${MEGA_PACKAGE}MegaReportActions\$VisibilityReportAction;",
+            )
         }
     }
 

@@ -101,19 +101,18 @@ public final class SwissProfile {
         if (builder == null) return;
         try {
             List<Interceptor> application = builder.interceptors();
-            boolean hasRelayAllHosts = false;
             if (application != null) {
-                for (Interceptor interceptor : application) {
-                    if (interceptor instanceof SwissRelayAllHostsInterceptor) {
-                        hasRelayAllHosts = true;
-                        break;
-                    }
-                }
-            }
-            if (!hasRelayAllHosts && application != null) {
-                // Application interceptor at the front: host rewrite must run
-                // before any other interceptor sees the original X URL.
-                application.add(0, SwissRelayAllHostsInterceptor.INSTANCE);
+                // Relay MUST be the last application interceptor. X's own
+                // auth interceptor only adds Authorization/CSRF/cookies for
+                // *.x.com hosts; rewriting the host to the relay before it
+                // runs sends anonymous requests and X replies 400 code 215
+                // "Bad Authentication data" (proven live 2026-12-21 in both
+                // direct and Proton modes). Appended after every app
+                // interceptor, auth is already on the request when the host
+                // is rewritten. Remove-then-append also re-asserts last
+                // position if another configure hook ran first.
+                application.remove(SwissRelayAllHostsInterceptor.INSTANCE);
+                application.add(SwissRelayAllHostsInterceptor.INSTANCE);
             }
 
             List<Interceptor> network = builder.networkInterceptors();

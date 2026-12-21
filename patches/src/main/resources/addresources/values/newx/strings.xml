@@ -634,7 +634,7 @@
     <string name="piko_newx_mega_flag_presets_title">Feature flag presets (AA)</string>
     <string name="piko_newx_mega_flag_presets_summary">Video stitch editor, cashtags UI, Grok native, Birdwatch, XChat wave 2; paywall and upsells off.</string>
     <string name="piko_newx_mega_cosmetics_games_ocr_title">Icons, Grok voice, games and OCR (AB)</string>
-    <string name="piko_newx_mega_cosmetics_games_ocr_summary">Unlock icon aliases and Grok voice components at patch time; games and OCR helpers.</string>
+    <string name="piko_newx_mega_cosmetics_games_ocr_summary">Icon aliases and Grok voice components are enabled at patch time whenever the mega pack is selected, regardless of this toggle. Games and OCR helpers are not implemented.</string>
     <string name="piko_newx_mega_bulk_download_export_title">Bulk download and export (U)</string>
     <string name="piko_newx_mega_bulk_download_export_summary">Download captured profile/bookmark/thread media and export your own data.</string>
     <string name="piko_newx_mega_media_vault_exif_title">Media vault and EXIF scrubber (V)</string>
@@ -650,7 +650,7 @@
     <string name="piko_newx_mega_local_backup_title">Encrypted local backup (AC)</string>
     <string name="piko_newx_mega_local_backup_summary">Export and import piko local data in an encrypted file.</string>
     <string name="piko_newx_mega_permission_diet_title">Permission diet and payments off (AD)</string>
-    <string name="piko_newx_mega_permission_diet_summary">At patch time removes contacts/calendar/phone-state permissions and payments/KYC components.</string>
+    <string name="piko_newx_mega_permission_diet_summary">Applied at patch time whenever the mega pack is selected, regardless of this toggle: removes contacts/calendar/phone-state permissions and payments/KYC components. This toggle does not switch it off.</string>
     <string name="piko_newx_mega_grok_imagine_title">Grok Imagine entry points (K)</string>
     <string name="piko_newx_mega_grok_imagine_summary">Open Imagine edit/make-video UI flags. Grok quota is checked by the server.</string>
     <string name="piko_newx_mega_big_picture_notifications_title">Big-picture notifications (N)</string>
@@ -659,4 +659,12 @@
     <string name="piko_newx_mega_sports_hubs_summary">F1 and sports hub flags. Content may be region gated by the server.</string>
     <string name="piko_newx_mega_multi_account_vault_title">Multi-account vault (T)</string>
     <string name="piko_newx_mega_multi_account_vault_summary">Store your own account profiles with Swiss city presets. Warning: multi-account abuse can violate X rules; use only your own legitimate accounts.</string>
+    <string name="piko_newx_mega_download_all_captured_media_title">Download all captured media</string>
+    <string name="piko_newx_mega_download_all_captured_media_summary">Download every captured group chat / bulk media link to Downloads/piko-bulk. Enable group chat media harvest or bulk download first, then open the chat so links are captured. XChat blobs stay encrypted.</string>
+    <string name="piko_newx_mega_export_captured_manifest_title">Export captured media manifest</string>
+    <string name="piko_newx_mega_export_captured_manifest_summary">Write manifest.txt and manifest.json of captured media links to Downloads/piko-bulk without downloading the files.</string>
+    <string name="piko_newx_mega_show_relay_leak_log_title">Show relay leak log</string>
+    <string name="piko_newx_mega_show_relay_leak_log_summary">Show direct X hosts blocked by the relay kill-switch in this session.</string>
+    <string name="piko_newx_mega_show_visibility_report_title">Show visibility report</string>
+    <string name="piko_newx_mega_show_visibility_report_summary">Show locally recorded impressions of your own posts. Enable visibility analytics first.</string>
 </resources>
