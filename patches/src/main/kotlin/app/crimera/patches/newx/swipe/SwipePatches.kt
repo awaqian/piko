@@ -209,8 +209,10 @@ val swipeFullscreenPatch = patch(
         val returnIndex = constructor.implementation!!.instructions.count() - 1
         constructor.addInstructions(
             returnIndex,
+            // const/16, not const/4: the handler tag is a byte and can exceed the
+            // const/4 nibble range (12.53 uses tag 27); const/16 covers every byte tag.
             """
-                const/4 p1, ${shape.tag}
+                const/16 p1, ${shape.tag}
                 invoke-static {p0, p${shape.tagRegister}, p1}, $EXTENSION_CLASS;->register(Ljava/lang/Object;II)V
                 sget-object p1, $eventField
                 invoke-static {p1}, $EXTENSION_CLASS;->setEvent(Ljava/lang/Object;)V

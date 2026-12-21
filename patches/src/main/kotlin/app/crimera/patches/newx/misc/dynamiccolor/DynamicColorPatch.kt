@@ -40,6 +40,7 @@ import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.Match
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.mutableClassDefByOrNull
@@ -67,6 +68,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstructio
 import com.android.tools.smali.dexlib2.iface.instruction.SwitchPayload
 import com.android.tools.smali.dexlib2.iface.instruction.ThreeRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.WideLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
@@ -80,6 +82,30 @@ private val PALETTE_CONSTRUCTOR_PARAMETERS_WITH_IS_LIGHT = "Z" + "J".repeat(PALE
 private val PALETTE_CONSTRUCTOR_PARAMETERS = "J".repeat(PALETTE_COLOR_COUNT)
 private const val ACCENT_TONE_COUNT = 13
 private const val COLOR_SCALE_COUNT = 10
+
+/**
+ * NewX's blue accent ramp, lightest to darkest, as sRGB ARGB values. Older builds
+ * loaded these from a static palette in the color-scale constructor, where the
+ * first scale identified the ramp; 12.53 inlined every scale value into constant
+ * getters, so the ramp values themselves are the anchor. The middle tone is the
+ * brand blue. If a build changes the ramp, the constant-getter path below fails
+ * loudly instead of rewriting the wrong scale.
+ */
+private val ACCENT_RAMP_ARGB = listOf(
+    0xFFEAFAFF.toInt(),
+    0xFFD7F6FF.toInt(),
+    0xFFBFF2FF.toInt(),
+    0xFF97E3FF.toInt(),
+    0xFF6BC9FB.toInt(),
+    0xFF43B3F6.toInt(),
+    0xFF1D9BF0.toInt(),
+    0xFF0083EB.toInt(),
+    0xFF006FD6.toInt(),
+    0xFF005AC2.toInt(),
+    0xFF003886.toInt(),
+    0xFF00154A.toInt(),
+    0xFF02113D.toInt(),
+)
 private const val ACCENT_SETTINGS_SCRATCH_REGISTER_COUNT = 3
 private const val ACCENT_SETTINGS_SNAPSHOT_INSTRUCTION_COUNT = 2
 private const val FUNCTION0_DESCRIPTOR = "Lkotlin/jvm/functions/Function0;"
@@ -1143,15 +1169,18 @@ private fun patchDynamicAccentPalettes() {
         )
     }
 
-    val standardConstructor = resolveNoArgConstructor(standardDescriptor)
-    val darkConstructor = resolveNoArgConstructor(darkDescriptor)
-    if (standardConstructor.staticColorFields().isEmpty() ||
+    val standardConstructor = noArgConstructorOrNull(standardDescriptor)
+    val darkConstructor = noArgConstructorOrNull(darkDescriptor)
+    if (standardConstructor == null || darkConstructor == null ||
+        standardConstructor.staticColorFields().isEmpty() ||
         darkConstructor.staticColorFields().isEmpty()
     ) {
-        // 12.53 implementations return constant colors from getters and load no
-        // static ramp in the constructor, so there is no accent-ramp anchor to
-        // rewrite. Skip only this sub-step; the semantic palette above still
-        // carries the selected theme.
+        // 12.53 shape: the implementations carry no fields and load no static
+        // ramp in a constructor (the dark one has no constructor at all; R8
+        // inlined the trivial Object.<init> call at its allocation site).
+        // Every scale value is a constant returned directly from a getter, so
+        // the accent ramp is rewritten in those getters instead.
+        patchConstantAccentGetters(standardDescriptor, darkDescriptor)
         return
     }
     val standardAccentFields =
@@ -1191,7 +1220,12 @@ private fun patchDynamicAccentPalettes() {
     )
 }
 
-private fun resolveNoArgConstructor(descriptor: String): MutableMethod {
+/**
+ * The single no-argument constructor of a dynamic palette implementation, or
+ * null when it has none (12.53's dark implementation). More than one is
+ * ambiguous and fails instead of picking a shape by guesswork.
+ */
+private fun noArgConstructorOrNull(descriptor: String): MutableMethod? {
     val constructors =
         mutableClassDefBy(descriptor)
             .methods
@@ -1200,9 +1234,158 @@ private fun resolveNoArgConstructor(descriptor: String): MutableMethod {
                     method.parameterTypes.isEmpty() &&
                     method.returnType == "V"
             }
-    return requireExactlyOne(
-        "NewX no-argument dynamic palette constructor for $descriptor",
-        constructors,
+    if (constructors.size > 1) {
+        throw PatchException(
+            "Expected at most one no-argument dynamic palette constructor for " +
+                "$descriptor, found ${constructors.size}: $constructors",
+        )
+    }
+    return constructors.singleOrNull()
+}
+
+/** One constant color getter of a 12.53 color-scale implementation. */
+private data class ConstantColorGetter(
+    val method: MutableMethod,
+    val argb: Int,
+)
+
+/**
+ * Rewrites the blue accent ramp in the constant getters of the 12.53
+ * color-scale implementations. Each implementation exposes every scale value
+ * as a `()J` getter returning one packed Compose color constant; the dark
+ * implementation returns the same ramp reversed per scale, exactly as the
+ * older constructor loads did. A getter's tone is the position of its returned
+ * value in [ACCENT_RAMP_ARGB], so the standard getter for a slot is rewritten
+ * with its own tone and the dark getter for the same slot with the mirrored
+ * tone, matching the field-based rewrite. `isEnabled` is read per getter call
+ * instead of once per construction; the extension returns the original color
+ * unchanged while the dynamic theme is off.
+ */
+private fun patchConstantAccentGetters(standardDescriptor: String, darkDescriptor: String) {
+    val standardGetters = constantColorGetters(standardDescriptor)
+    val darkGetters = constantColorGetters(darkDescriptor)
+    if (standardGetters.keys != darkGetters.keys) {
+        throw PatchException(
+            "NewX constant color getters differ between $standardDescriptor and " +
+                "$darkDescriptor: standard=${standardGetters.keys.sorted()}, " +
+                "dark=${darkGetters.keys.sorted()}",
+        )
+    }
+
+    val standardTones = accentGetterTones(standardGetters, standardDescriptor)
+    val darkTones = accentGetterTones(darkGetters, darkDescriptor)
+    if (standardTones.keys != darkTones.keys) {
+        throw PatchException(
+            "NewX accent getter slots differ between $standardDescriptor and " +
+                "$darkDescriptor: standard=${standardTones.keys.sorted()}, " +
+                "dark=${darkTones.keys.sorted()}",
+        )
+    }
+    for ((name, tone) in standardTones) {
+        val darkTone = darkTones.getValue(name)
+        if (tone + darkTone != ACCENT_TONE_COUNT - 1) {
+            throw PatchException(
+                "NewX accent getter $name is not mirrored between the standard " +
+                    "and dark palettes: standard tone $tone, dark tone $darkTone",
+            )
+        }
+    }
+
+    for ((name, tone) in standardTones) {
+        standardGetters.getValue(name).method.injectConstantAccentTone(tone)
+    }
+    for ((name, tone) in darkTones) {
+        darkGetters.getValue(name).method.injectConstantAccentTone(tone)
+    }
+}
+
+/**
+ * Every `()J` getter of a color-scale implementation, keyed by name, after
+ * proving each one is exactly `const-wide v0, <packed sRGB color>; return-wide
+ * v0` in a three-register method (v2 is `this`). Any other shape, a duplicate
+ * color value, or a getter count other than the full scale grid fails loudly:
+ * the accent ramp is identified by value, so ambiguity must not slip through.
+ */
+private fun constantColorGetters(descriptor: String): Map<String, ConstantColorGetter> {
+    val getters =
+        mutableClassDefBy(descriptor)
+            .methods
+            .filter { method -> method.parameterTypes.isEmpty() && method.returnType == "J" }
+            .associate { method ->
+                val instructions = method.instructions
+                val constant = instructions.getOrNull(0)
+                val packed = (constant as? WideLiteralInstruction)?.wideLiteral
+                val shapeIsConstantGetter =
+                    method.implementation?.registerCount == 3 &&
+                        instructions.size == 2 &&
+                        constant?.opcode == Opcode.CONST_WIDE &&
+                        (constant as? OneRegisterInstruction)?.registerA == 0 &&
+                        packed != null &&
+                        // Packed sRGB Compose colors carry ARGB in the top
+                        // 32 bits and zero below; anything else is not a
+                        // plain color constant this path can identify.
+                        (packed and 0xFFFFFFFFL) == 0L &&
+                        instructions[1].opcode == Opcode.RETURN_WIDE &&
+                        (instructions[1] as? OneRegisterInstruction)?.registerA == 0
+                if (!shapeIsConstantGetter) {
+                    throw PatchException(
+                        "NewX color getter $method in $descriptor is not a " +
+                            "constant color getter: $instructions",
+                    )
+                }
+                method.name to ConstantColorGetter(method, (packed!! ushr 32).toInt())
+            }
+    val expectedCount = ACCENT_TONE_COUNT * COLOR_SCALE_COUNT
+    if (getters.size != expectedCount) {
+        throw PatchException(
+            "Expected $expectedCount NewX constant color getters in $descriptor, " +
+                "found ${getters.size}",
+        )
+    }
+    if (getters.values.map(ConstantColorGetter::argb).distinct().size != getters.size) {
+        throw PatchException(
+            "NewX constant color getters in $descriptor do not return distinct " +
+                "colors, so the accent ramp cannot be identified by value",
+        )
+    }
+    return getters
+}
+
+/** Getter name to accent tone for the getters returning a blue-ramp value. */
+private fun accentGetterTones(
+    getters: Map<String, ConstantColorGetter>,
+    descriptor: String,
+): Map<String, Int> {
+    val tones =
+        getters.entries.mapNotNull { (name, getter) ->
+            val tone = ACCENT_RAMP_ARGB.indexOf(getter.argb)
+            if (tone < 0) null else name to tone
+        }.toMap()
+    if (tones.size != ACCENT_TONE_COUNT ||
+        tones.values.toSet() != (0 until ACCENT_TONE_COUNT).toSet()
+    ) {
+        throw PatchException(
+            "Expected $ACCENT_TONE_COUNT NewX accent getters covering tones " +
+                "0..${ACCENT_TONE_COUNT - 1} in $descriptor, found $tones",
+        )
+    }
+    return tones
+}
+
+/**
+ * Routes a constant getter's color through the extension accent tone. The
+ * getter's three registers are the wide color in v0/v1 and `this` in v2,
+ * which is dead once the constant is loaded, so v2 carries the enabled flag.
+ */
+private fun MutableMethod.injectConstantAccentTone(tone: Int) {
+    addInstructions(
+        1,
+        """
+            invoke-static {}, $PALETTE_IS_ENABLED_METHOD
+            move-result v2
+            invoke-static {v0, v1, v2}, $DYNAMIC_COLOR_PALETTE_DESCRIPTOR->accentTone$tone(JZ)J
+            move-result-wide v0
+        """,
     )
 }
 

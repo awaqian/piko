@@ -1624,7 +1624,11 @@ val restoreTimelinePositionPatch =
                             if (instructions[moveResultIndex].opcode != Opcode.MOVE_RESULT_OBJECT) {
                                 return@instructionLoop
                             }
-                            // Instruction order is the contract: the first invoke after u() must be i(II)V.
+                            // Instruction order is the contract: the first invoke after the post-load
+                            // call must be LazyListState.requestScrollToItem(II)V. Its R8 name drifts
+                            // between releases (i in 12.51, j in 12.53), so anchor on the Compose
+                            // lazy package instead. That also excludes X's RecyclerView fork of the
+                            // same shape (urt/views m(II)V), which is the other post-load call site.
                             var firstInvokeIndex = -1
                             for (index in moveResultIndex + 1 until instructions.size) {
                                 if (instructions[index].opcode.isInvokeInstruction()) {
@@ -1641,7 +1645,9 @@ val restoreTimelinePositionPatch =
                             }
                             val scrollReference = scrollInvoke.getReference<MethodReference>()
                                 ?: return@instructionLoop
-                            if (scrollReference.name != "i" ||
+                            if (!scrollReference.definingClass.startsWith(
+                                    "Landroidx/compose/foundation/lazy/",
+                                ) ||
                                 scrollReference.parameterTypes.map(CharSequence::toString) != listOf("I", "I") ||
                                 scrollReference.returnType != "V"
                             ) {
@@ -1699,7 +1705,7 @@ val restoreTimelinePositionPatch =
                 )
             if (postLoadScrollCallSite.scrollStateRegister == postLoadScrollCallSite.moveResultRegister) {
                 throw PatchException(
-                    "NewX post-load LazyListState receiver aliases the u() holder result register: " +
+                    "NewX post-load LazyListState receiver aliases the post-load holder result register: " +
                         postLoadScrollCallSite,
                 )
             }
@@ -1725,7 +1731,7 @@ val restoreTimelinePositionPatch =
             if (overwrittenScrollStateRegisters.isNotEmpty()) {
                 throw PatchException(
                     "NewX post-load LazyListState receiver v${postLoadScrollCallSite.scrollStateRegister} " +
-                        "is overwritten between u() and i(II)V at instructions " +
+                        "is overwritten between the post-load call and requestScrollToItem(II)V at instructions " +
                         overwrittenScrollStateRegisters.joinToString(),
                 )
             }
@@ -1962,10 +1968,10 @@ val restoreTimelinePositionPatch =
                 returnVoid()
             }
 
-            // i(II) is requestScrollToItem: it forces a remeasure but forgets Compose's first-item key. Writing the
+            // requestScrollToItem(II) forces a remeasure but forgets Compose's first-item key. Writing the
             // staged key right after it puts the key in place for that forced measure, which relocates to its row.
             // Writing it without a scroll request left the list at the raw index until something else remeasured.
-            // The u() hook stages the key in this call stack; i(II) only runs when u() returned a position.
+            // The post-load hook stages the key in this call stack; the scroll only runs when it returned a position.
             postLoadCallSiteMethod.insertHook(
                 index = postLoadScrollCallSite.scrollInvokeIndex + 1,
                 relocateBranchTargets = false,

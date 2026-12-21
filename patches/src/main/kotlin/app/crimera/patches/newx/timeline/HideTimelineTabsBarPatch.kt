@@ -187,6 +187,9 @@ private fun hasTimelineTabsParameters(
 
     val callbackStart = leadingObjects
     val flagStart = callbackStart + TIMELINE_TABS_CALLBACK_PREFIX.size
+    // The fingerprint sweeps every static method in the package, including ones
+    // shorter than the callback prefix; subList would throw instead of not matching.
+    if (flagStart > parameters.size) return false
     if (parameters.subList(callbackStart, flagStart) != TIMELINE_TABS_CALLBACK_PREFIX) return false
     return TIMELINE_TABS_TAILS.any { tail ->
         val tailStart = parameters.size - tail.size
