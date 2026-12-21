@@ -760,4 +760,22 @@
     <string name="piko_newx_quota_download_smallest_summary">Inline downloads always take the smallest photo or video variant. Long press still opens the manual resolution chooser.</string>
     <string name="piko_newx_quota_block_telemetry_media_title">Block telemetry and widget hosts</string>
     <string name="piko_newx_quota_block_telemetry_media_summary">Block ads-twitter.com, analytics.twitter.com, platform.twitter.com, syndication.twitter.com and the /jot/ client-logging path.</string>
+    <string name="piko_newx_mega_batch_ml_tools_title">Batch ML tools: face blur, QR scan, extras</string>
+    <string name="piko_newx_mega_batch_ml_tools_summary">Gates the six actions below: blur faces and scan QR/barcodes in a picked image on-device with X's bundled ML Kit models, read-only A/B bucket viewer, storage inventory, bundled chime soundboard, and offline mermaid/source playground. Nothing is uploaded.</string>
+    <string name="piko_newx_mega_batch_face_blur_title">Blur faces in image</string>
+    <string name="piko_newx_mega_batch_face_blur_summary">Pick an image, preview detected face boxes, pixelate them, then save or share the copy. Detection is on-device and can miss faces; check the preview. Requires the batch toggle above.</string>
+    <string name="piko_newx_mega_batch_barcode_scan_title">Scan QR / barcode from image</string>
+    <string name="piko_newx_mega_batch_barcode_scan_summary">Pick an image and decode QR/barcodes on-device. Copy the result; links open only after your confirmation. Requires the batch toggle above.</string>
+    <string name="piko_newx_mega_batch_bucket_viewer_title">A/B bucket viewer (read-only)</string>
+    <string name="piko_newx_mega_batch_bucket_viewer_summary">Show observed vs effective feature-switch values and override sources. Bucket assignment is server-side and bucket names are not exposed on the client. Changes nothing. Requires the batch toggle above.</string>
+    <string name="piko_newx_mega_batch_storage_inventory_title">Storage inventory (read-only)</string>
+    <string name="piko_newx_mega_batch_storage_inventory_summary">Measure X internal/external files and cache sizes and the largest entries. Deletes nothing. Requires the batch toggle above.</string>
+    <string name="piko_newx_mega_batch_soundboard_title">Soundboard: bundled chimes</string>
+    <string name="piko_newx_mega_batch_soundboard_summary">Play the Spaces chime sounds already bundled in this X build. Nothing is extracted or copied. Requires the batch toggle above.</string>
+    <string name="piko_newx_mega_batch_playground_title">Offline playground (mermaid / source)</string>
+    <string name="piko_newx_mega_batch_playground_summary">Render pasted mermaid with X's bundled offline renderer when its API is recognised, or preview LaTeX/code source. Sandboxed WebView, no network, no bridge. Requires the batch toggle above.</string>
+    <string name="piko_newx_mega_batch_ml_app_lock_title">Biometric app-lock</string>
+    <string name="piko_newx_mega_batch_ml_app_lock_summary">Lock X behind biometrics or your device credential when returning after 60 seconds in the background. Needs a device PIN/pattern/password or biometric enrolled; without one it warns and does not lock. Session is untouched.</string>
+    <string name="piko_newx_mega_batch_app_lock_now_title">Lock now / test app-lock</string>
+    <string name="piko_newx_mega_batch_app_lock_now_summary">Show the biometric lock gate immediately. Requires the biometric app-lock toggle above.</string>
 </resources>

@@ -62,6 +62,10 @@ public final class MegaFeatures {
         try {
             MegaQuota.init();
         } catch (Throwable ignored) { }
+        try {
+            // Batch C app-lock lifecycle hook; toggle read per resume.
+            MegaBatchExtras.initAppLock();
+        } catch (Throwable ignored) { }
 
         // G: debug UI only, never internal endpoints.
         flags(enabled(id("mega_debug_menu"), false), true,

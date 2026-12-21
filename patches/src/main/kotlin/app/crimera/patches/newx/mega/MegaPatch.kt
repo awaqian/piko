@@ -427,6 +427,71 @@ val megaFeaturePackPatch = patch(
                     rebootApp = mega.reboot,
                 )
             }
+            // Batch C (2026-12-21): local ML tools + extras, orders
+            // 820-828. The batch toggle (820) gates actions 821-826;
+            // biometric app-lock has its own toggle (827) and lock-now
+            // action (828). All default OFF, all read live, no reboot.
+            toggle(
+                id = "newx.advanced.mega_batch_ml_tools",
+                strings = settingStrings("piko_newx_mega_batch_ml_tools"),
+                order = 820,
+                defaultValue = false,
+                rebootApp = false,
+            )
+            action(
+                id = "newx.advanced.mega_batch_face_blur",
+                strings = settingStrings("piko_newx_mega_batch_face_blur"),
+                order = 821,
+                handlerClassDescriptor = "${MEGA_PACKAGE}MegaBatchMl\$FaceBlurAction;",
+            )
+            action(
+                id = "newx.advanced.mega_batch_barcode_scan",
+                strings = settingStrings("piko_newx_mega_batch_barcode_scan"),
+                order = 822,
+                handlerClassDescriptor = "${MEGA_PACKAGE}MegaBatchMl\$BarcodeScanAction;",
+            )
+            action(
+                id = "newx.advanced.mega_batch_bucket_viewer",
+                strings = settingStrings("piko_newx_mega_batch_bucket_viewer"),
+                order = 823,
+                handlerClassDescriptor =
+                    "${MEGA_PACKAGE}MegaBatchExtras\$BucketViewerAction;",
+            )
+            action(
+                id = "newx.advanced.mega_batch_storage_inventory",
+                strings = settingStrings("piko_newx_mega_batch_storage_inventory"),
+                order = 824,
+                handlerClassDescriptor =
+                    "${MEGA_PACKAGE}MegaBatchExtras\$StorageInventoryAction;",
+            )
+            action(
+                id = "newx.advanced.mega_batch_soundboard",
+                strings = settingStrings("piko_newx_mega_batch_soundboard"),
+                order = 825,
+                handlerClassDescriptor =
+                    "${MEGA_PACKAGE}MegaBatchExtras\$SoundboardAction;",
+            )
+            action(
+                id = "newx.advanced.mega_batch_playground",
+                strings = settingStrings("piko_newx_mega_batch_playground"),
+                order = 826,
+                handlerClassDescriptor =
+                    "${MEGA_PACKAGE}MegaBatchExtras\$PlaygroundAction;",
+            )
+            toggle(
+                id = "newx.advanced.mega_batch_ml_app_lock",
+                strings = settingStrings("piko_newx_mega_batch_ml_app_lock"),
+                order = 827,
+                defaultValue = false,
+                rebootApp = false,
+            )
+            action(
+                id = "newx.advanced.mega_batch_app_lock_now",
+                strings = settingStrings("piko_newx_mega_batch_app_lock_now"),
+                order = 828,
+                handlerClassDescriptor =
+                    "${MEGA_PACKAGE}MegaBatchExtras\$AppLockNowAction;",
+            )
         }
     }
 
