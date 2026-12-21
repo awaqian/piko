@@ -146,6 +146,7 @@ private val MEGA_BATCHD_TOGGLES = listOf(
     MegaToggle("mega_batchd_anti_delete", 840, false, reboot = false),
     MegaToggle("mega_batchd_webhook", 841, false, reboot = false),
     MegaToggle("mega_batchd_auto_archive", 842, false, reboot = false),
+)
 // Batch E candidate features (orders 870-891; 892-899 reserved). All
 // default OFF and read live (no reboot): ghost compose, composer
 // templates + offline thread queue, timeline dedupe, advanced filter

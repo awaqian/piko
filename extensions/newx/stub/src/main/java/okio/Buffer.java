@@ -11,4 +11,7 @@ public class Buffer implements BufferedSink, BufferedSource {
     public Buffer clone() { return this; }
     public long size() { return 0; }
     public String readUtf8(long byteCount) throws IOException { return ""; }
+    public long read(Buffer sink, long byteCount) throws IOException { return -1; }
+    public Timeout timeout() { return new Timeout(); }
+    public void close() throws IOException { }
 }
