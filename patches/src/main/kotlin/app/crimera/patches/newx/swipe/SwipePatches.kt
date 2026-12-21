@@ -52,6 +52,12 @@ private const val PIKO_SETTINGS_REGISTRY = "Lapp/morphe/extension/crimera/settin
  *   `handleEvent(Lcom/x/video/tab/VideoTabEvent;)V` with tag 2; mc.invoke case 2 casts
  *   the argument to the VideoTabEvent interface (Lcom/x/video/tab/ba;) and forwards it to
  *   the viewer's handleEvent. The other tags are unrelated method references.
+ * - 12.53.0-prod.01: same generic constructor shape, merged into
+ *   com.x.ui.common.media.editor.captions.tray.i. The viewer composable
+ *   (Lcom/x/video/tab/de;->S) constructs it as
+ *   `handleEvent(Lcom/x/video/tab/VideoTabEvent;)V` with tag 27 (0x1b); i.invoke
+ *   packed-switch case 27 casts the argument to the VideoTabEvent interface
+ *   (Lcom/x/video/tab/ib;) and forwards it to Lcom/x/video/tab/s0;->m(ib)V.
  */
 private object ViewerHandlerConstructorFingerprint : Fingerprint(
     definingClass = "Lai/x/grok/bots/rendercards/a4;",
@@ -86,9 +92,24 @@ private object ViewerHandlerConstructorFingerprint1251 : Fingerprint(
     ),
 )
 
+private object ViewerHandlerConstructorFingerprint1253 : Fingerprint(
+    definingClass = "Lcom/x/ui/common/media/editor/captions/tray/i;",
+    name = "<init>",
+    returnType = "V",
+    parameters = listOf(
+        "I",
+        "Ljava/lang/Object;",
+        "Ljava/lang/Class;",
+        "Ljava/lang/String;",
+        "Ljava/lang/String;",
+        "I",
+        "B",
+    ),
+)
+
 /**
  * The "orientation toggled" (fullscreen button) event singleton, resolved by its Kotlin
- * object name rather than its obfuscated class: h7 in 12.50, v7 in 12.51, both with the
+ * object name rather than its obfuscated class: h7 in 12.50, v7 in 12.51, w8 in 12.53, all with the
  * singleton in a static self-typed field `a`. The per-shape descriptor below is only a
  * fallback if a build strips the toString name.
  */
@@ -120,6 +141,12 @@ private val VIEWER_HANDLER_SHAPES = listOf(
         tag = 2,
         tagRegister = 7,
         eventField = "Lcom/x/video/tab/v7;->a:Lcom/x/video/tab/v7;",
+    ),
+    ViewerHandlerShape(
+        fingerprint = ViewerHandlerConstructorFingerprint1253,
+        tag = 27,
+        tagRegister = 7,
+        eventField = "Lcom/x/video/tab/w8;->a:Lcom/x/video/tab/w8;",
     ),
 )
 

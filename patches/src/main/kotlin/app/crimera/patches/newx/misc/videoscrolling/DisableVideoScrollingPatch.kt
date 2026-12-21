@@ -68,21 +68,37 @@ private val VERTICAL_PAGER_PARAMETERS_17 =
 
 private const val GESTURES_CLASS_PREFIX = "Landroidx/compose/foundation/gestures/"
 
-private object VerticalPager17Fingerprint : Fingerprint(
-    returnType = "V",
-    parameters = VERTICAL_PAGER_PARAMETERS_17,
-    filters = listOf(
-        // Orientation.Vertical
-        fieldAccess(
-            opcode = Opcode.SGET_OBJECT,
-            definingClass = GESTURES_CLASS_PREFIX,
-            name = "Vertical"
-        )
-    ),
-    custom = { method, _ ->
-        method.parameterTypes[9].startsWith(NESTED_SCROLL_PARAMETER_PREFIX) ||
-            method.parameterTypes[9].startsWith(PAGER_PARAMETER_PREFIX)
-    },
+// 12.53: VerticalPager gained one more pager-typed parameter directly before the
+// content lambda (18 parameters total; Lcom/x/main/largescreen/t;->d, called from
+// the video tab and delegating to the core Pager with Orientation.Vertical). The
+// userScrollEnabled boolean stays the only Z at index 7 and the default mask stays
+// the trailing int, so patchVerticalPager needs no change.
+private val VERTICAL_PAGER_PARAMETERS_18 =
+    VERTICAL_PAGER_PARAMETERS_17.toMutableList().apply {
+        add(indexOf(FUNCTION4_DESCRIPTOR), PAGER_PARAMETER_PREFIX)
+    }
+
+private fun verticalPagerFingerprint(parameters: List<String>) =
+    Fingerprint(
+        returnType = "V",
+        parameters = parameters,
+        filters = listOf(
+            // Orientation.Vertical
+            fieldAccess(
+                opcode = Opcode.SGET_OBJECT,
+                definingClass = GESTURES_CLASS_PREFIX,
+                name = "Vertical"
+            )
+        ),
+        custom = { method, _ ->
+            method.parameterTypes[9].startsWith(NESTED_SCROLL_PARAMETER_PREFIX) ||
+                method.parameterTypes[9].startsWith(PAGER_PARAMETER_PREFIX)
+        },
+    )
+
+private val VERTICAL_PAGER_FINGERPRINTS = listOf(
+    verticalPagerFingerprint(VERTICAL_PAGER_PARAMETERS_17),
+    verticalPagerFingerprint(VERTICAL_PAGER_PARAMETERS_18),
 )
 
 private fun patchVerticalPager(
@@ -164,7 +180,9 @@ val newXDisableVideoScrollingPatch =
             )
 
         execute {
-            val matches = VerticalPager17Fingerprint.scopedMatchAllOrNull().orEmpty()
+            val matches = VERTICAL_PAGER_FINGERPRINTS
+                .flatMap { it.scopedMatchAllOrNull().orEmpty() }
+                .distinctBy { it.originalMethod.toString() }
             if (matches.size != 1) {
                 throw PatchException(
                     "Expected one NewX VerticalPager implementation, found ${matches.size}: " +

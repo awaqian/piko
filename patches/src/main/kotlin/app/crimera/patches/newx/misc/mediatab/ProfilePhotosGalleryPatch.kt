@@ -1156,8 +1156,13 @@ private fun resolveNativePhotoViewerTarget(
                     .filter { method ->
                         if (method.name != "<init>") return@filter false
                         val parameters = method.parameterTypes.map(CharSequence::toString)
-                        // Semantic prefix + trailing default-mask int; auxiliary primitive
-                        // parameters (e.g. the Boolean added in 12.41) are adapted, not matched.
+                        // Semantic prefix + trailing default-mask int; auxiliary
+                        // parameters (e.g. the Boolean added in 12.41, and the model
+                        // object added in 12.53: (List,I,eb,String,String,String,Z,Z,
+                        // Lcom/x/models/v7;,I) on Lcom/x/navigation/rf;) are adapted,
+                        // not matched. The emitter zero-fills them, which is exactly
+                        // what the native media branch passes (0/false/null), and
+                        // resolveViewerFlags still requires that at the call site.
                         parameters.size >= 7 &&
                             parameters[0] == JAVA_LIST &&
                             parameters[1] == INT_DESCRIPTOR &&
@@ -1166,7 +1171,9 @@ private fun resolveNativePhotoViewerTarget(
                             parameters[4] == STRING &&
                             parameters[5] == STRING &&
                             parameters.last() == INT_DESCRIPTOR &&
-                            parameters.subList(6, parameters.size - 1).all { it in INT_LIKE_PRIMITIVES }
+                            parameters.subList(6, parameters.size - 1).all {
+                                it in INT_LIKE_PRIMITIVES || it.startsWith("L")
+                            }
                     }
                     .forEach { constructor ->
                         add(routeClass to constructor)
@@ -1301,7 +1308,7 @@ private fun resolveViewerFlags(
             returnType = reference.returnType,
         )
         if (descriptor != constructorDescriptor) return@mapIndexedNotNull null
-        // Only call sites whose auxiliary primitive arguments are constant 0 reproduce what the
+        // Only call sites whose auxiliary arguments are constant 0/null reproduce what the
         // emitter passes (it defaults them to 0); a site forwarding a runtime value is a
         // different configuration whose flags must not be borrowed.
         val auxiliaryAreZero = (6 until parameterCount - 1).all { parameter ->
@@ -1439,7 +1446,8 @@ private fun Block.itemClickViewerInstructions(
     constInt(4, 0)
     constInt(5, 0)
     constInt(6, 0)
-    // Auxiliary primitive constructor parameters (between the strings and the mask) default to 0.
+    // Auxiliary constructor parameters (between the strings and the mask) default to
+    // 0/false/null, matching the native media branch's call site.
     for (extra in 7 until event.routeParameterCount) constInt(extra, 0)
     constInt(event.routeParameterCount, event.viewerFlags)
     invokeDirect(
