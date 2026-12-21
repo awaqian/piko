@@ -51,10 +51,18 @@ public final class AudioFocusBypass {
                 if (request.getAudioAttributes() != null) {
                     builder.setAudioAttributes(request.getAudioAttributes());
                 }
-                if (request.getOnAudioFocusChangeListener() != null) {
-                    builder.setOnAudioFocusChangeListener(
-                            request.getOnAudioFocusChangeListener());
-                }
+                // No public listener getter on AudioFocusRequest; carry it
+                // over reflectively when present, duck without it otherwise.
+                try {
+                    java.lang.reflect.Field field = AudioFocusRequest.class
+                            .getDeclaredField("mOnAudioFocusChangeListener");
+                    field.setAccessible(true);
+                    Object listener = field.get(request);
+                    if (listener instanceof AudioManager.OnAudioFocusChangeListener) {
+                        builder.setOnAudioFocusChangeListener(
+                                (AudioManager.OnAudioFocusChangeListener) listener);
+                    }
+                } catch (ReflectiveOperationException | RuntimeException ignored) { }
                 builder.setWillPauseWhenDucked(request.willPauseWhenDucked());
                 duckRequest = builder.build();
                 return am.requestAudioFocus(duckRequest);
