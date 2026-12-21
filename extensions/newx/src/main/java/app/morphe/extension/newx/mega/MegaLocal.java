@@ -1,9 +1,18 @@
 package app.morphe.extension.newx.mega;
 
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.security.keystore.KeyGenParameterSpec;
@@ -33,7 +42,11 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
@@ -47,6 +60,7 @@ import javax.crypto.spec.SecretKeySpec;
 
 import app.morphe.extension.crimera.settings.SettingsRegistry;
 import app.morphe.extension.newx.featureswitches.FeatureSwitchStore;
+import app.morphe.extension.newx.utils.NewXUtils;
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.shared.settings.BooleanSetting;
 import okhttp3.Interceptor;
@@ -65,8 +79,10 @@ import okio.Buffer;
  *
  * <p>Coordinator contract: {@link #init()} once at app start and
  * {@link #INTERCEPTOR} installed on every OkHttp client (see MegaFeatures).
- * UI hooks (timeline adapter, post menu, composer, DM screen) call the
- * public helpers below; this class deliberately contains no UI of its own.
+ * E (undo delay) is enforced in the interceptor itself: a create-post
+ * request is held on its OkHttp thread while a cancel dialog/notification
+ * is shown, so no composer hook is needed. Other helpers are called by
+ * their UI hooks (timeline adapter, post menu, DM screen).
  */
 public final class MegaLocal {
     private MegaLocal() { }
@@ -140,6 +156,11 @@ public final class MegaLocal {
             if (initialized) return;
             initialized = true;
         }
+        try {
+            // Track the resumed activity so the E undo dialog can attach
+            // to whatever screen is showing when a post is held.
+            NewXUtils.initialize(Utils.getContext());
+        } catch (Throwable ignored) { }
         try {
             if (isPipAudioOnlyEnabled()) {
                 flag("has_audio_only_enabled", true);
@@ -466,6 +487,335 @@ public final class MegaLocal {
         return schedule(sendAction, undoDelayMs());
     }
 
+    // E enforcement: the interceptor holds the create-post request on its
+    // OkHttp thread for undoDelayMs(). Three cancel surfaces act on the
+    // same pending registry, so the user can stop the post right where
+    // they are: (1) an AlertDialog on the currently resumed activity,
+    // (2) a heads-up notification with a Batalkan action (receiver
+    // declared in the manifest by MegaPatch), (3) the Advanced settings
+    // action "Cancel pending post" (order 749) as a last resort.
+    // State machine per pending send: 0 held, 1 cancelled, 2 released
+    // (sent now or delay expired). Exactly one transition wins, so a
+    // cancel tapped after the delay expires can never eat a sent post,
+    // and a post cancelled in time is never forwarded to the server.
+
+    private static final int UNDO_STATE_HELD = 0;
+    private static final int UNDO_STATE_CANCELLED = 1;
+    private static final int UNDO_STATE_RELEASED = 2;
+    /** Bodies larger than this are not text mutations; never held/inspected. */
+    private static final long MAX_UNDO_BODY_BYTES = 256L * 1024L;
+    private static final String UNDO_CHANNEL_ID = "piko_mega_undo_delay";
+    private static final int UNDO_NOTIFICATION_BASE = 0x554E4400;
+    public static final String EXTRA_UNDO_ID = "mega_undo_id";
+    public static final String EXTRA_UNDO_ACTION = "mega_undo_action";
+    public static final String UNDO_ACTION_CANCEL = "cancel";
+    public static final String UNDO_ACTION_SEND_NOW = "send_now";
+    private static final Pattern OPERATION_NAME_PATTERN = Pattern.compile(
+            "\"operationname\"\\s*:\\s*\"([a-z0-9_]+)\"");
+
+    private static final class PendingSend {
+        final long id;
+        final long deadlineMs;
+        final AtomicInteger state = new AtomicInteger(UNDO_STATE_HELD);
+        final CountDownLatch wake = new CountDownLatch(1);
+        final AtomicBoolean dialogShown = new AtomicBoolean(false);
+        volatile Runnable dismissDialog;
+
+        PendingSend(long id, long delayMs) {
+            this.id = id;
+            this.deadlineMs = System.currentTimeMillis() + delayMs;
+        }
+
+        long remainingMs() {
+            return Math.max(0L, deadlineMs - System.currentTimeMillis());
+        }
+    }
+
+    private static final AtomicLong NEXT_PENDING_ID = new AtomicLong(1L);
+    private static final ConcurrentHashMap<Long, PendingSend> PENDING_SENDS =
+            new ConcurrentHashMap<>();
+
+    /** Number of posts currently held by the undo delay. */
+    public static int pendingPostCount() {
+        return PENDING_SENDS.size();
+    }
+
+    /** Cancel one held post. True only if it was still held. */
+    public static boolean cancelPendingPost(long id) {
+        PendingSend pending = PENDING_SENDS.get(id);
+        return pending != null && transitionPending(pending, UNDO_STATE_CANCELLED);
+    }
+
+    /** Send one held post immediately instead of waiting out the delay. */
+    public static boolean sendPendingPostNow(long id) {
+        PendingSend pending = PENDING_SENDS.get(id);
+        return pending != null && transitionPending(pending, UNDO_STATE_RELEASED);
+    }
+
+    /** Cancel every held post (Settings action 749). Returns how many. */
+    public static int cancelAllPendingPosts() {
+        int cancelled = 0;
+        for (PendingSend pending : PENDING_SENDS.values()) {
+            if (transitionPending(pending, UNDO_STATE_CANCELLED)) cancelled++;
+        }
+        return cancelled;
+    }
+
+    private static boolean transitionPending(PendingSend pending, int target) {
+        if (!pending.state.compareAndSet(UNDO_STATE_HELD, target)) return false;
+        pending.wake.countDown();
+        return true;
+    }
+
+    /**
+     * Hold a create-post request for the undo delay. Returns true when the
+     * user cancelled in time (caller must not forward the request).
+     * Fail-open: any internal error releases the post unchanged, because
+     * losing a post to a feature bug is worse than sending it.
+     */
+    private static boolean holdForUndo(long delayMs) {
+        PendingSend pending = new PendingSend(NEXT_PENDING_ID.getAndIncrement(), delayMs);
+        PENDING_SENDS.put(pending.id, pending);
+        try {
+            showUndoSurfaces(pending, delayMs);
+            boolean woke = pending.wake.await(delayMs, TimeUnit.MILLISECONDS);
+            if (!woke) {
+                // Delay expired: claim the release. If a cancel raced us
+                // and won, state is CANCELLED and we honour it.
+                transitionPending(pending, UNDO_STATE_RELEASED);
+            }
+            return pending.state.get() == UNDO_STATE_CANCELLED;
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            // OkHttp thread interrupted (call cancelled upstream): do not
+            // swallow a post the user did not cancel here.
+            return pending.state.get() == UNDO_STATE_CANCELLED;
+        } catch (Throwable ignored) {
+            return pending.state.get() == UNDO_STATE_CANCELLED;
+        } finally {
+            PENDING_SENDS.remove(pending.id);
+            clearUndoSurfaces(pending);
+        }
+    }
+
+    private static void showUndoSurfaces(PendingSend pending, long delayMs) {
+        long seconds = Math.max(1L, (delayMs + 999L) / 1000L);
+        toast(Utils.getContext(),
+                "Post dikirim dalam " + seconds + " detik \u2014 ketuk Batalkan post untuk membatalkan");
+        showUndoNotification(pending, delayMs, seconds);
+        // Dialog on the resumed activity: try now, and once more after
+        // the composer activity has finished closing (the first attempt
+        // can land on the finishing composer and fail to attach).
+        Handler main = new Handler(Looper.getMainLooper());
+        main.post(() -> tryShowUndoDialog(pending, seconds));
+        main.postDelayed(() -> {
+            if (!pending.dialogShown.get()
+                    && pending.state.get() == UNDO_STATE_HELD
+                    && pending.remainingMs() > 800L) {
+                tryShowUndoDialog(pending, seconds);
+            }
+        }, 700L);
+    }
+
+    private static void tryShowUndoDialog(PendingSend pending, long seconds) {
+        if (pending.state.get() != UNDO_STATE_HELD || pending.dialogShown.get()) return;
+        try {
+            NewXUtils.initialize(Utils.getContext());
+            Activity activity = NewXUtils.findUsableActivity(null);
+            if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+            AlertDialog dialog = new AlertDialog.Builder(activity)
+                    .setTitle("Post ditahan (undo delay)")
+                    .setMessage("Post dikirim dalam " + seconds
+                            + " detik. Batalkan sekarang kalau belum yakin.")
+                    .setNegativeButton("Batalkan post", (d, w) -> {
+                        if (cancelPendingPost(pending.id)) {
+                            toast(Utils.getContext(), "Post dibatalkan, tidak terkirim");
+                        }
+                    })
+                    .setPositiveButton("Kirim sekarang", (d, w) -> sendPendingPostNow(pending.id))
+                    .setCancelable(false)
+                    .create();
+            pending.dismissDialog = () -> {
+                try {
+                    if (dialog.isShowing()) dialog.dismiss();
+                } catch (Throwable ignored) { }
+            };
+            dialog.show();
+            pending.dialogShown.set(true);
+            // Live countdown so the remaining window is never a guess.
+            Handler main = new Handler(Looper.getMainLooper());
+            Runnable countdown = new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        if (!dialog.isShowing()
+                                || pending.state.get() != UNDO_STATE_HELD) return;
+                        long left = Math.max(1L, (pending.remainingMs() + 999L) / 1000L);
+                        dialog.setMessage("Post dikirim dalam " + left
+                                + " detik. Batalkan sekarang kalau belum yakin.");
+                        main.postDelayed(this, 500L);
+                    } catch (Throwable ignored) { }
+                }
+            };
+            main.postDelayed(countdown, 500L);
+            // The hold may have resolved while the dialog was attaching.
+            if (pending.state.get() != UNDO_STATE_HELD) pending.dismissDialog.run();
+        } catch (Throwable ignored) {
+            // No usable activity (composer finishing, app backgrounded):
+            // the notification + Settings action remain as cancel paths.
+        }
+    }
+
+    private static void showUndoNotification(PendingSend pending, long delayMs, long seconds) {
+        try {
+            Context context = Utils.getContext();
+            if (context == null) return;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                    && context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                            != PackageManager.PERMISSION_GRANTED) {
+                return;
+            }
+            NotificationManager manager = (NotificationManager)
+                    context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (manager == null) return;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                NotificationChannel channel = new NotificationChannel(
+                        UNDO_CHANNEL_ID, "Piko undo delay",
+                        NotificationManager.IMPORTANCE_HIGH);
+                channel.enableVibration(true);
+                channel.setVibrationPattern(new long[]{0L, 50L});
+                manager.createNotificationChannel(channel);
+            }
+            Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                    ? new Notification.Builder(context, UNDO_CHANNEL_ID)
+                    : new Notification.Builder(context);
+            builder.setSmallIcon(android.R.drawable.stat_sys_upload)
+                    .setContentTitle("Post dikirim dalam " + seconds + " detik")
+                    .setContentText("Ketuk Batalkan post untuk membatalkan sebelum terkirim.")
+                    .setOngoing(true)
+                    .setOnlyAlertOnce(true)
+                    .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Batalkan post",
+                            undoPendingIntent(context, pending.id, UNDO_ACTION_CANCEL))
+                    .addAction(android.R.drawable.ic_menu_send, "Kirim sekarang",
+                            undoPendingIntent(context, pending.id, UNDO_ACTION_SEND_NOW));
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                builder.setTimeoutAfter(delayMs + 1_000L);
+            }
+            manager.notify(undoNotificationId(pending.id), builder.build());
+        } catch (Throwable ignored) { }
+    }
+
+    private static PendingIntent undoPendingIntent(Context context, long id, String action) {
+        Intent intent = new Intent(context, MegaUndoCancelReceiver.class);
+        intent.setAction("app.morphe.extension.newx.mega.UNDO_" + action + "_" + id);
+        intent.putExtra(EXTRA_UNDO_ID, id);
+        intent.putExtra(EXTRA_UNDO_ACTION, action);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            flags |= PendingIntent.FLAG_IMMUTABLE;
+        }
+        return PendingIntent.getBroadcast(
+                context, (int) (id * 2L + (UNDO_ACTION_CANCEL.equals(action) ? 0L : 1L)),
+                intent, flags);
+    }
+
+    private static int undoNotificationId(long id) {
+        return UNDO_NOTIFICATION_BASE + (int) (id % 1000L);
+    }
+
+    private static void clearUndoSurfaces(PendingSend pending) {
+        try {
+            Context context = Utils.getContext();
+            if (context != null) {
+                NotificationManager manager = (NotificationManager)
+                        context.getSystemService(Context.NOTIFICATION_SERVICE);
+                if (manager != null) manager.cancel(undoNotificationId(pending.id));
+            }
+        } catch (Throwable ignored) { }
+        Runnable dismiss = pending.dismissDialog;
+        if (dismiss != null) {
+            try {
+                new Handler(Looper.getMainLooper()).post(dismiss);
+            } catch (Throwable ignored) { }
+        }
+    }
+
+    /**
+     * Response for a post the user cancelled while held. Deliberately a
+     * synthetic HTTP 403 with a GraphQL-style errors body, NOT an
+     * IOException and NOT a fake success:
+     * - IOException looks like a network failure, which X queues for
+     *   automatic retry (offline outbox) \u2014 the cancelled post could
+     *   still be sent later, defeating the undo.
+     * - A fake 200 success would clear the composer/draft and can crash
+     *   response parsing that expects a created-post id.
+     * - A definitive 4xx error is not retried, is shown to the user as a
+     *   failed send, and keeps X on its failure path where the draft is
+     *   retained instead of silently vanishing.
+     */
+    private static Response cancelledPostResponse(Request request) {
+        String body = "{\"errors\":[{\"message\":\"Post dibatalkan oleh pengguna "
+                + "(piko undo delay)\",\"code\":403}]}";
+        return new Response.Builder()
+                .request(request)
+                .protocol(Protocol.HTTP_1_1)
+                .code(403)
+                .message("Cancelled by user (piko undo delay)")
+                .body(ResponseBody.create(
+                        body.getBytes(StandardCharsets.UTF_8),
+                        MediaType.get("application/json")))
+                .build();
+    }
+
+    /**
+     * True only for a create-post text mutation: GraphQL CreateTweet /
+     * CreateNoteTweet (operation segment in the path, or operationName /
+     * tweet_text in a capped body for generic GraphQL paths) and the
+     * legacy POST statuses/update. Whitelist by construction, so like /
+     * repost / DM / delete / scheduled-post requests are never held.
+     * Media uploads are excluded (multipart, upload paths, large bodies);
+     * a post with already-uploaded media still goes through CreateTweet
+     * with a small JSON body and is held like a text post. The relay
+     * prefix in the path does not matter: matching is on path segments,
+     * never on the host, and headers are not touched.
+     */
+    private static boolean isCreatePostRequest(Request request) {
+        try {
+            if (request == null || !"POST".equalsIgnoreCase(request.method())) return false;
+            RequestBody body = request.body();
+            if (body == null) return false;
+            MediaType contentType = body.contentType();
+            if (contentType != null && "multipart".equalsIgnoreCase(contentType.type())) {
+                return false;
+            }
+            long length = body.contentLength();
+            if (length > MAX_UNDO_BODY_BYTES) return false;
+            String path = request.url().encodedPath().toLowerCase(Locale.ROOT);
+            if (path.contains("media/upload") || path.contains("/upload/")) return false;
+            if (path.contains("statuses/update")) return true;
+            if (!path.contains("/graphql/")) return false;
+            String lastSegment = path.substring(path.lastIndexOf('/') + 1);
+            if (lastSegment.equals("createtweet") || lastSegment.equals("createnotetweet")
+                    || lastSegment.startsWith("createtweet")) {
+                return true;
+            }
+            // Generic GraphQL path (query id only): confirm from the body,
+            // capped by readBodyCapped so large bodies are never inspected.
+            if (body.isOneShot() || body.isDuplex()) return false;
+            String text = readBodyCapped(request);
+            if (text == null) return false;
+            String lowerBody = text.toLowerCase(Locale.ROOT);
+            java.util.regex.Matcher operation = OPERATION_NAME_PATTERN.matcher(lowerBody);
+            if (operation.find()) {
+                String name = operation.group(1);
+                return "createtweet".equals(name) || "createnotetweet".equals(name);
+            }
+            return lowerBody.contains("\"tweet_text\"");
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
     // ================= F: DM ghost =================
 
     /**
@@ -495,6 +845,21 @@ public final class MegaLocal {
                 }
             } catch (Throwable ignored) {
                 // Never break traffic because of a local feature.
+            }
+            // E: hold create-post requests for the undo window. Toggle OFF
+            // (delay 0) is a strict no-op: no body inspection, no surfaces,
+            // the original request proceeds untouched. Holding happens
+            // before the relay interceptor rewrites the host, so auth and
+            // relay headers are added afterwards exactly as usual.
+            try {
+                long delayMs = undoDelayMs();
+                if (delayMs > 0L && isCreatePostRequest(request)) {
+                    if (holdForUndo(delayMs)) {
+                        return cancelledPostResponse(request);
+                    }
+                }
+            } catch (Throwable ignored) {
+                // Fail-open: a held post must never be lost to a bug here.
             }
             return chain.proceed(request);
         }

@@ -27,7 +27,7 @@ import app.morphe.extension.shared.Utils;
 
 /**
  * Settings entry points for mega features that previously had public helper
- * methods but no reachable UI caller (orders 741-748 in Settings > Advanced).
+ * methods but no reachable UI caller (orders 741-749 in Settings > Advanced).
  * Never stores X session cookies or authentication tokens.
  */
 public final class MegaLocalActions {
@@ -312,6 +312,18 @@ public final class MegaLocalActions {
                     })
                     .setNegativeButton("Cancel", null)
                     .show();
+        }
+    }
+
+    /** Order 749 (E): Cancel post(s) currently held by the undo delay. */
+    public static final class CancelPendingPostAction implements SettingsActionHandler {
+        @Override
+        public void run(Activity activity) {
+            if (activity == null) return;
+            int cancelled = MegaLocal.cancelAllPendingPosts();
+            Utils.showToastShort(cancelled > 0
+                    ? "Post dibatalkan, tidak terkirim (" + cancelled + ")"
+                    : "Tidak ada post yang sedang ditahan");
         }
     }
 

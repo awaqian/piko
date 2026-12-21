@@ -211,7 +211,7 @@ val megaFeaturePackPatch = patch(
                 handlerClassDescriptor =
                     "${MEGA_PACKAGE}MegaReportActions\$VisibilityReportAction;",
             )
-            // Additional Mega entry points (orders 741-748) wiring previously
+            // Additional Mega entry points (orders 741-749) wiring previously
             // uncalled helpers in MegaPrivacy, MegaMedia, and MegaLocal.
             action(
                 id = "newx.advanced.mega_clear_relay_leak_log",
@@ -260,6 +260,15 @@ val megaFeaturePackPatch = patch(
                 strings = settingStrings("piko_newx_mega_multi_account_vault_manage"),
                 order = 748,
                 handlerClassDescriptor = "${MEGA_PACKAGE}MegaLocalActions\$AccountVaultManageAction;",
+            )
+            // E undo delay: last-resort cancel for a post currently held
+            // by the interceptor (primary surfaces are the in-app dialog
+            // and the notification action shown while it is held).
+            action(
+                id = "newx.advanced.mega_cancel_pending_post",
+                strings = settingStrings("piko_newx_mega_cancel_pending_post"),
+                order = 749,
+                handlerClassDescriptor = "${MEGA_PACKAGE}MegaLocalActions\$CancelPendingPostAction;",
             )
             // X 12.53 flag presets, after the 731-734 entry actions.
             MEGA_1253_TOGGLES.forEachIndexed { index, mega ->
@@ -428,6 +437,28 @@ val megaFeaturePackPatch = patch(
                         element.setAttribute("android:value", "false")
                     }
                 }
+            }
+            // E undo delay: notification Batalkan/Kirim-sekarang actions
+            // target this receiver (explicit intent, exported=false),
+            // following the NewX crash-log receiver pattern.
+            val receiverName =
+                "app.morphe.extension.newx.mega.MegaUndoCancelReceiver"
+            val existingReceivers = manifest.getElementsByTagName("receiver")
+            var receiverDeclared = false
+            for (i in 0 until existingReceivers.length) {
+                val element = existingReceivers.item(i) as Element
+                if (element.getAttribute("android:name") == receiverName) {
+                    receiverDeclared = true
+                    break
+                }
+            }
+            val applicationElement =
+                manifest.getElementsByTagName("application").item(0) as? Element
+            if (!receiverDeclared && applicationElement != null) {
+                val receiver = document.createElement("receiver")
+                receiver.setAttribute("android:name", receiverName)
+                receiver.setAttribute("android:exported", "false")
+                applicationElement.appendChild(receiver)
             }
         }
         println(
