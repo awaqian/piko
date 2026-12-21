@@ -852,4 +852,6 @@
     <string name="piko_newx_mega_extra_local_stats_manage_summary">Laporan statistik lokal dan reset hitungan.</string>
     <string name="piko_newx_mega_post_details_title">Post details sheet</string>
     <string name="piko_newx_mega_post_details_summary">Post menu shows exact counts, real link destinations, verified type, AI/paid disclosure, media variants and bitrates, poll votes, withheld countries and edit info already sent to this device. Requires the Browse tweet object patch in the build.</string>
+    <string name="piko_newx_mega_chat_ws_direct_title">Chat websocket direct (fix Disconnected)</string>
+    <string name="piko_newx_mega_chat_ws_direct_summary">XChat websocket cannot upgrade through the relay worker (426), so chat reads but cannot send. ON sends only the websocket direct from your connection; all API traffic stays relayed. Turn OFF only if the worker learns websocket proxying.</string>
 </resources>

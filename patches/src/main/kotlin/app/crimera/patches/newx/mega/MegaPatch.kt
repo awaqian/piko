@@ -496,6 +496,16 @@ val megaFeaturePackPatch = patch(
                 defaultValue = false,
                 rebootApp = false,
             )
+            // Chat websocket fix (2026-12-21): chat-ws cannot upgrade
+            // through the HTTP relay worker (426, send dies). Default ON
+            // sends websocket upgrades direct; API stays relayed.
+            toggle(
+                id = "newx.advanced.mega_chat_ws_direct",
+                strings = settingStrings("piko_newx_mega_chat_ws_direct"),
+                order = 801,
+                defaultValue = true,
+                rebootApp = false,
+            )
             // Batch C (2026-12-21): local ML tools + extras, orders
             // 820-828. The batch toggle (820) gates actions 821-826;
             // biometric app-lock has its own toggle (827) and lock-now

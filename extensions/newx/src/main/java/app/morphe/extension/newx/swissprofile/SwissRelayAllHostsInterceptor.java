@@ -43,6 +43,62 @@ public final class SwissRelayAllHostsInterceptor implements Interceptor {
                 || h.equals("twimg.com") || h.endsWith(".twimg.com");
     }
 
+    /**
+     * XChat websocket (chat-ws.x.com/ws) cannot upgrade through the HTTP
+     * relay worker: the worker answers 426 Upgrade Required, GraphQL reads
+     * keep working but sending dies ("Disconnected"). Phone-proven
+     * 2026-12-21. Websocket upgrade requests therefore go direct by
+     * default (toggle mega_chat_ws_direct, order 801); trade-off: the
+     * chat-ws connection egresses from the phone IP instead of the relay,
+     * while all GraphQL/API traffic stays relayed.
+     */
+    static boolean isWebSocketUpgrade(Request req) {
+        String upgrade = req.header("Upgrade");
+        if (upgrade != null && upgrade.toLowerCase(Locale.ROOT).contains("websocket")) {
+            return true;
+        }
+        String host = req.url().host().toLowerCase(Locale.ROOT);
+        return host.equals("chat-ws.x.com") || host.contains("-ws.")
+                || host.startsWith("ws.") || host.contains("websocket");
+    }
+
+    static boolean isChatWsDirectEnabled() {
+        try {
+            return app.morphe.extension.crimera.settings.SettingsRegistry
+                    .getBooleanOrDefault("newx.advanced.mega_chat_ws_direct", true);
+        } catch (Throwable ignored) {
+            return true;
+        }
+    }
+
+    /** Undo a relay rewrite for a websocket request already pointing at the worker. */
+    static Request unrelay(Request req) {
+        String target = req.header("X-Relay-Target-Host");
+        HttpUrl url = req.url();
+        if (!RELAY_HOST.equalsIgnoreCase(url.host())) {
+            return req.newBuilder()
+                    .removeHeader("X-Relay-Target-Host")
+                    .removeHeader("X-Relay-Mode")
+                    .build();
+        }
+        String path = url.encodedPath();
+        String marker = "/__relay/";
+        int at = path.indexOf(marker);
+        if (at < 0) return req;
+        String rest = path.substring(at + marker.length());
+        int slash = rest.indexOf('/');
+        String host = slash >= 0 ? rest.substring(0, slash) : rest;
+        String realPath = slash >= 0 ? rest.substring(slash) : "/";
+        if (target != null && !target.trim().isEmpty()) host = target.trim();
+        HttpUrl.Builder builder = new HttpUrl.Builder()
+                .scheme("https").host(host).encodedPath(realPath);
+        if (url.encodedQuery() != null) builder.encodedQuery(url.encodedQuery());
+        return req.newBuilder().url(builder.build())
+                .removeHeader("X-Relay-Target-Host")
+                .removeHeader("X-Relay-Mode")
+                .build();
+    }
+
     static HttpUrl relayUrl(HttpUrl url) {
         return relayUrl(url, SwissProfile.relayModeHeader());
     }
@@ -82,6 +138,10 @@ public final class SwissRelayAllHostsInterceptor implements Interceptor {
 
         HttpUrl url = req.url();
         String host = url.host();
+        // XChat websocket must not go through the HTTP relay (426).
+        if (isWebSocketUpgrade(req) && isChatWsDirectEnabled()) {
+            return chain.proceed(unrelay(req));
+        }
         // S split-tunnel: media CDN direct (API/login stay relayed).
         try {
             if (host != null
@@ -120,6 +180,7 @@ public final class SwissRelayAllHostsInterceptor implements Interceptor {
         if (location != null) {
             HttpUrl resolved = url.resolve(location);
             if (resolved != null && isXHost(resolved.host())
+                    && !resolved.host().toLowerCase(Locale.ROOT).contains("-ws.")
                     && !RELAY_HOST.equalsIgnoreCase(resolved.host())) {
                 return response.newBuilder()
                         .header("Location", relayUrl(resolved, mode).toString())
