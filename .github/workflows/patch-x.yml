@@ -1,0 +1,260 @@
+name: Patch X (Randaljz)
+
+on:
+  workflow_dispatch:
+    inputs:
+      label:
+        description: 'label used in the output APK name and release tag'
+        required: true
+        default: 'mega-ad2'
+
+permissions:
+  contents: write
+  packages: read
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout piko mirror
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Fetch X 12.53.0-prod.01 arm64 XAPK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/xin && cd /tmp/xin
+          python3 - <<'PY'
+          import re, subprocess, sys, zipfile
+          UA = "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36"
+          def curl(url, out=None, referer=None):
+              cmd = ['curl','-sL','--retry','3','-A',UA,'-c','cookies.txt','-b','cookies.txt']
+              if referer: cmd += ['-e', referer]
+              if out: cmd += ['-o', out]
+              cmd.append(url)
+              r = subprocess.run(cmd, capture_output=True, text=out is None)
+              return r.stdout if out is None else r.returncode
+          def is_zip(path):
+              try:
+                  z = zipfile.ZipFile(path); names = z.namelist(); z.close(); return names
+              except Exception:
+                  return None
+          # APKPure latest XAPK (verified 12.53.0-prod.01, 226738408 bytes)
+          curl("https://d.apkpure.com/b/XAPK/com.twitter.android?version=latest", "x.xapk")
+          names = is_zip("x.xapk")
+          if names and any("arm64" in n for n in names):
+              print("APKPure XAPK ok:", names[:20]); sys.exit(0)
+          print("APKPure invalid, trying APKMirror variants")
+          rel = curl("https://www.apkmirror.com/apk/x-corp/twitter/x-12-53-0-prod-01-release/") or ""
+          links = []
+          for link in re.findall(r'href="([^"]*android-apk-download/)"', rel):
+              if link not in links: links.append(link)
+          print("variants:", links)
+          for link in links:
+              url = link if link.startswith("http") else "https://www.apkmirror.com" + link
+              vpage = curl(url) or ""
+              # arch info near download button
+              txt = re.sub(r'<[^>]+>', ' ', vpage)
+              arch = re.findall(r'(arm64-v8a|armeabi-v7a|x86_64|x86)', txt)
+              print(link, "arch mentions:", sorted(set(arch)))
+              keys = re.findall(r'href="([^"]*download/\?key=[^"]*)"', vpage)
+              for key in keys:
+                  dl = key.replace("&amp;", "&")
+                  if dl.startswith("/"): dl = "https://www.apkmirror.com" + dl
+                  print("trying", dl)
+                  curl(dl, "cand.bin", referer=url)
+                  names = is_zip("cand.bin")
+                  if names:
+                      print("bundle entries:", names[:20])
+                      if any("arm64" in n for n in names):
+                          subprocess.run(["mv", "cand.bin", "x.xapk"], check=True)
+                          print("APKMirror bundle ok"); sys.exit(0)
+                      print("no arm64 split, next variant")
+                      break
+                  # interstitial HTML: look for direct file link inside
+                  html = open("cand.bin", errors="ignore").read()
+                  direct = re.findall(r'href="([^"]*(?:downloadr|\.apkm|\.xapk)[^"]*)"', html)
+                  print("interstitial direct links:", direct[:5])
+                  for d in direct:
+                      d = d.replace("&amp;", "&")
+                      if d.startswith("/"): d = "https://www.apkmirror.com" + d
+                      curl(d, "cand2.bin", referer=dl)
+                      names = is_zip("cand2.bin")
+                      if names and any("arm64" in n for n in names):
+                          subprocess.run(["mv", "cand2.bin", "x.xapk"], check=True)
+                          print("APKMirror bundle ok via interstitial"); sys.exit(0)
+          sys.exit("could not download X 12.53 bundle from APKFab/APKMirror")
+          PY
+          ls -la x.xapk
+          file x.xapk
+          sha1sum x.xapk
+          sha256sum x.xapk
+          python3 -c "import zipfile; z=zipfile.ZipFile('x.xapk'); [print(n, z.getinfo(n).file_size) for n in z.namelist()]"
+
+      - name: Verify X input identity
+        run: |
+          set -euo pipefail
+          cd /tmp/xin
+          mkdir -p unz && unzip -o -q x.xapk -d unz
+          BASE=unz/com.twitter.android.apk; [ -f "$BASE" ] || BASE=unz/base.apk
+          echo "BASE=$BASE"
+          AAPT2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$AAPT2" dump badging "$BASE" | head -5
+          "$AAPT2" dump badging "$BASE" | grep -q "package: name='com.twitter.android'"
+          "$AAPT2" dump badging "$BASE" | grep -q "versionName='12.53.0-prod.01'"
+          "$APKSIGNER" verify --print-certs "$BASE" | tee certs.txt
+          grep -qi '69ee076cc84f4d94802d61907b07525f' certs.txt && echo 'TWITTER_CERT_SHA1_OK'
+          ls unz/ | grep -i arm64
+
+      - name: Upload input as private release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd /tmp/xin
+          cp x.xapk x-12.53.0-prod.01-arm64-v8a.xapk
+          SHA=$(sha256sum x-12.53.0-prod.01-arm64-v8a.xapk | cut -d' ' -f1)
+          if gh release view input-x-12.53.0 -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload input-x-12.53.0 -R "$GITHUB_REPOSITORY" --clobber x-12.53.0-prod.01-arm64-v8a.xapk
+          else
+            gh release create input-x-12.53.0 -R "$GITHUB_REPOSITORY" \
+              --title "Input X 12.53.0-prod.01 arm64-v8a XAPK" \
+              --notes "Original X 12.53.0-prod.01 arm64-v8a XAPK input. sha256 $SHA" \
+              x-12.53.0-prod.01-arm64-v8a.xapk
+          fi
+
+      - name: Build patches bundle from mirrored piko source
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git log -1 --format='BUILDING %H %s' || true
+          ./gradlew --no-daemon buildAndroid
+          cp patches/build/libs/patches-*.mpp /tmp/xin/patches-local.mpp
+          ls -la /tmp/xin/patches-local.mpp
+          sha256sum /tmp/xin/patches-local.mpp
+
+      - name: Patch X
+        env:
+          LABEL: ${{ inputs.label }}
+        run: |
+          set -euo pipefail
+          cd /tmp/xin
+          gh release download -R MorpheApp/morphe-cli -p '*.jar' --clobber
+          mv morphe-desktop-*-all.jar morphe-cli.jar
+          java -Xmx6g -jar morphe-cli.jar patch \
+            -p patches-local.mpp \
+            -e "Swiss profile" \
+            -e "Disconnect Google" \
+            -e "Bypass country withheld restrictions" \
+            -e "NewX: RE feature pack A-AD" \
+            -e "NewX: Permission diet and payments off" \
+            -O apiRelayUrl=https://x-relay-ch.goldss1.workers.dev \
+            --striplibs=arm64-v8a \
+            --continue-on-error \
+            -r patch-report.json \
+            -o "x-12.53.0-piko-$LABEL-arm64.apk" \
+            x-12.53.0-prod.01-arm64-v8a.xapk
+          cat patch-report.json
+
+      - name: Sign APK
+        env:
+          LABEL: ${{ inputs.label }}
+          KS_B64: ${{ secrets.X_PIKO_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.X_PIKO_KEYSTORE_PASS }}
+        run: |
+          set -euo pipefail
+          cd /tmp/xin
+          echo "$KS_B64" | base64 -d > x-piko.keystore
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          ZIPALIGN=$(ls "$ANDROID_HOME"/build-tools/*/zipalign | sort -V | tail -1)
+          "$ZIPALIGN" -p -f 4 "x-12.53.0-piko-$LABEL-arm64.apk" aligned.apk
+          "$APKSIGNER" sign --ks x-piko.keystore --ks-pass pass:"$KS_PASS" --key-pass pass:"$KS_PASS" --ks-key-alias x-piko --out signed.apk aligned.apk
+          "$APKSIGNER" verify --verbose --print-certs signed.apk | tee verify.txt
+          grep -q 'Verified using v3 scheme.*true' verify.txt
+          mv signed.apk "x-12.53.0-piko-$LABEL-arm64.apk"
+          rm -f aligned.apk x-piko.keystore *.idsig
+          zip -9 "x-12.53.0-piko-$LABEL-arm64.zip" "x-12.53.0-piko-$LABEL-arm64.apk" > /dev/null
+          ls -la "x-12.53.0-piko-$LABEL-arm64.apk" "x-12.53.0-piko-$LABEL-arm64.zip"
+          stat -c 'APK_SIZE_BYTES=%s' "x-12.53.0-piko-$LABEL-arm64.apk"
+          sha256sum "x-12.53.0-piko-$LABEL-arm64.apk"
+
+      - name: Verify mega strings and entry points in APK
+        env:
+          LABEL: ${{ inputs.label }}
+        run: |
+          set -euo pipefail
+          cd /tmp/xin
+          python3 - <<'PY'
+          import os, zipfile
+          apk = f"x-12.53.0-piko-{os.environ['LABEL']}-arm64.apk"
+          z = zipfile.ZipFile(apk)
+          needles = [
+              "piko_newx_mega_group_media_harvest_title",
+              "piko_newx_mega_bulk_download_export_title",
+              "piko_newx_mega_download_all_captured_media_title",
+              "piko_newx_mega_export_captured_manifest_title",
+              "mega_download_all_captured_media",
+              "MegaMediaActions",
+              "MegaReportActions",
+              "Download all captured media",
+              "Group chat media harvest",
+              "piko_newx_mega_copy_text_title",
+              "MegaCopyTextHandler",
+              "Copy post text",
+              "piko_newx_mega_cancel_pending_post_title",
+              "MegaUndoCancelReceiver",
+              "piko_newx_mega_app_icon_picker_title",
+              "piko_newx_mega_ocr_image_title",
+              "piko_newx_mega_x_games_title",
+              "MegaCosmeticsActions",
+              "MegaOcr",
+              "MegaGamesActions",
+          ]
+          found = {n: [] for n in needles}
+          for name in z.namelist():
+              if not (name.endswith('.dex') or name == 'resources.arsc'):
+                  continue
+              data = z.read(name)
+              for n in needles:
+                  if n.encode() in data or n.encode('utf-16-le') in data:
+                      found[n].append(name)
+          for n, where in found.items():
+              print(n, 'FOUND' if where else 'MISSING', where[:3])
+          PY
+          AAPT2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          "$AAPT2" dump badging "x-12.53.0-piko-$LABEL-arm64.apk" | head -5
+
+      - name: Show patch report
+        if: always()
+        run: |
+          echo '========== BEGIN patch-report.json =========='
+          cat /tmp/xin/patch-report.json || echo 'no patch-report.json'
+          echo '========== END patch-report.json =========='
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LABEL: ${{ inputs.label }}
+        run: |
+          set -euo pipefail
+          cd /tmp/xin
+          TAG="x-12.53.0-piko-$LABEL"
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber \
+              "x-12.53.0-piko-$LABEL-arm64.apk" "x-12.53.0-piko-$LABEL-arm64.zip" patch-report.json
+          else
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" \
+              --title "X 12.53.0 piko $LABEL arm64" \
+              --notes "X 12.53.0-prod.01 arm64-v8a patched with piko (relay interceptor after auth fix + mega entry points): default patches + Swiss profile + Disconnect Google + Bypass country withheld restrictions (relay) + NewX RE feature pack A-AD. Signed with the x-piko keystore (v3 verified in CI). One intact zip included." \
+              "x-12.53.0-piko-$LABEL-arm64.apk" "x-12.53.0-piko-$LABEL-arm64.zip" patch-report.json
+          fi

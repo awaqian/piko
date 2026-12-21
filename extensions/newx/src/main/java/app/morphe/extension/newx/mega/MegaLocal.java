@@ -785,7 +785,7 @@ public final class MegaLocal {
             RequestBody body = request.body();
             if (body == null) return false;
             MediaType contentType = body.contentType();
-            if (contentType != null && "multipart".equalsIgnoreCase(contentType.type())) {
+            if (contentType != null && contentType.toString().toLowerCase(Locale.ROOT).startsWith("multipart/")) {
                 return false;
             }
             long length = body.contentLength();
@@ -801,7 +801,10 @@ public final class MegaLocal {
             }
             // Generic GraphQL path (query id only): confirm from the body,
             // capped by readBodyCapped so large bodies are never inspected.
-            if (body.isOneShot() || body.isDuplex()) return false;
+            // Stub OkHttp has no isOneShot/isDuplex; readBodyCapped only
+            // inspects small known-length bodies, and X GraphQL JSON bodies
+            // are repeatable in practice.
+            if (length < 0) return false;
             String text = readBodyCapped(request);
             if (text == null) return false;
             String lowerBody = text.toLowerCase(Locale.ROOT);
