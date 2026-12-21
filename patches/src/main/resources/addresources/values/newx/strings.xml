@@ -626,7 +626,7 @@
     <string name="piko_newx_mega_dm_ghost_title">DM ghost (F)</string>
     <string name="piko_newx_mega_dm_ghost_summary">Block DM mark-read/seen requests and screen-capture detection callbacks.</string>
     <string name="piko_newx_mega_undo_delay_title">Client undo delay (E)</string>
-    <string name="piko_newx_mega_undo_delay_summary">Hold sends locally for a few seconds with an undo window.</string>
+    <string name="piko_newx_mega_undo_delay_summary">Hold each post for 5 seconds before it is sent. Tap Batalkan post on the dialog or notification shown while it is held (or Cancel pending post below) to stop it; X then sees a failed send, so the draft is kept. Media uploads, likes, reposts and DMs are not delayed.</string>
     <string name="piko_newx_mega_spaces_extras_title">Spaces captions and clipping (L)</string>
     <string name="piko_newx_mega_spaces_extras_summary">Enable Spaces captions, live chat and clipping flags. Recording depends on the host.</string>
     <string name="piko_newx_mega_xchat_extras_title">XChat extras (M)</string>
@@ -695,4 +695,6 @@
     <string name="piko_newx_mega_local_backup_import_summary">Restore piko local data from a password-encrypted backup file.</string>
     <string name="piko_newx_mega_multi_account_vault_manage_title">Manage account profile vault (T)</string>
     <string name="piko_newx_mega_multi_account_vault_manage_summary">Save, list, or delete profile labels with Swiss city presets (no cookies stored).</string>
+    <string name="piko_newx_mega_cancel_pending_post_title">Cancel pending post (E)</string>
+    <string name="piko_newx_mega_cancel_pending_post_summary">Cancel post(s) currently held by Client undo delay before they are sent. The dialog and notification shown while a post is held are the faster way to cancel.</string>
 </resources>
