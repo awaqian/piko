@@ -78,8 +78,6 @@ public final class MegaPrivacy {
     /** S: split-tunnel, media (twimg) direct while API stays relayed. Default off. */
     public static final String MEGA_SPLIT_TUNNEL_MEDIA_DIRECT_SETTING_ID =
             "newx.advanced.mega_split_tunnel_media_direct";
-    /** AD: permission diet (manifest handled by coordinator). Default off. */
-    public static final String MEGA_PERMISSION_DIET_SETTING_ID = "newx.advanced.mega_permission_diet";
 
     // Short aliases for the same ids.
     public static final String SETTING_MEGA_SWISS_PRIVACY = MEGA_SWISS_PRIVACY_SETTING_ID;
@@ -88,14 +86,12 @@ public final class MegaPrivacy {
     public static final String SETTING_MEGA_RELAY_KILLSWITCH = MEGA_RELAY_KILLSWITCH_SETTING_ID;
     public static final String SETTING_MEGA_SPLIT_TUNNEL_MEDIA_DIRECT =
             MEGA_SPLIT_TUNNEL_MEDIA_DIRECT_SETTING_ID;
-    public static final String SETTING_MEGA_PERMISSION_DIET = MEGA_PERMISSION_DIET_SETTING_ID;
 
     public static final boolean DEFAULT_MEGA_SWISS_PRIVACY = true;
     public static final boolean DEFAULT_MEGA_WEBVIEW_SWISS = true;
     public static final boolean DEFAULT_MEGA_ANTI_TRACKING = true;
     public static final boolean DEFAULT_MEGA_RELAY_KILLSWITCH = false;
     public static final boolean DEFAULT_MEGA_SPLIT_TUNNEL_MEDIA_DIRECT = false;
-    public static final boolean DEFAULT_MEGA_PERMISSION_DIET = false;
 
     // ------------------------------------------------------------------ constants
 
@@ -179,10 +175,6 @@ public final class MegaPrivacy {
     public static boolean isSplitTunnelMediaDirectEnabled() {
         return enabled(MEGA_SPLIT_TUNNEL_MEDIA_DIRECT_SETTING_ID,
                 DEFAULT_MEGA_SPLIT_TUNNEL_MEDIA_DIRECT);
-    }
-
-    public static boolean isPermissionDietEnabled() {
-        return enabled(MEGA_PERMISSION_DIET_SETTING_ID, DEFAULT_MEGA_PERMISSION_DIET);
     }
 
     // ------------------------------------------------------------------ init / flags

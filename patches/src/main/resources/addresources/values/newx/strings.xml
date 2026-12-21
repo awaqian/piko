@@ -634,7 +634,7 @@
     <string name="piko_newx_mega_flag_presets_title">Feature flag presets (AA)</string>
     <string name="piko_newx_mega_flag_presets_summary">Video stitch editor, cashtags UI, Grok native, Birdwatch, XChat wave 2; paywall and upsells off.</string>
     <string name="piko_newx_mega_cosmetics_games_ocr_title">Icons, Grok voice, games and OCR (AB)</string>
-    <string name="piko_newx_mega_cosmetics_games_ocr_summary">Icon aliases and Grok voice components are enabled at patch time whenever the mega pack is selected, regardless of this toggle. Games and OCR helpers are not implemented.</string>
+    <string name="piko_newx_mega_cosmetics_games_ocr_summary">Gates the four actions below: switch the launcher icon among X's own icon aliases, OCR an image on-device with X's bundled ML Kit Latin model, play X's bundled offline games, and enable/disable the Grok voice components. Nothing is forced at patch time.</string>
     <string name="piko_newx_mega_bulk_download_export_title">Bulk download and export (U)</string>
     <string name="piko_newx_mega_bulk_download_export_summary">Download captured profile/bookmark/thread media and export your own data.</string>
     <string name="piko_newx_mega_media_vault_exif_title">Media vault and EXIF scrubber (V)</string>
@@ -649,8 +649,6 @@
     <string name="piko_newx_mega_visibility_analytics_summary">Local indication only; X does not expose true shadowban status.</string>
     <string name="piko_newx_mega_local_backup_title">Encrypted local backup (AC)</string>
     <string name="piko_newx_mega_local_backup_summary">Export and import piko local data in an encrypted file.</string>
-    <string name="piko_newx_mega_permission_diet_title">Permission diet and payments off (AD)</string>
-    <string name="piko_newx_mega_permission_diet_summary">Applied at patch time whenever the mega pack is selected, regardless of this toggle: removes contacts/calendar/phone-state permissions and payments/KYC components. This toggle does not switch it off.</string>
     <string name="piko_newx_mega_grok_imagine_title">Grok Imagine entry points (K)</string>
     <string name="piko_newx_mega_grok_imagine_summary">Open Imagine edit/make-video UI flags. Grok quota is checked by the server.</string>
     <string name="piko_newx_mega_big_picture_notifications_title">Big-picture notifications (N)</string>
@@ -695,4 +693,12 @@
     <string name="piko_newx_mega_local_backup_import_summary">Restore piko local data from a password-encrypted backup file.</string>
     <string name="piko_newx_mega_multi_account_vault_manage_title">Manage account profile vault (T)</string>
     <string name="piko_newx_mega_multi_account_vault_manage_summary">Save, list, or delete profile labels with Swiss city presets (no cookies stored).</string>
+    <string name="piko_newx_mega_app_icon_picker_title">App icon picker (AB)</string>
+    <string name="piko_newx_mega_app_icon_picker_summary">Switch the launcher icon among X's bundled icon aliases. Exactly one launcher entry stays enabled. Requires the AB toggle above.</string>
+    <string name="piko_newx_mega_ocr_image_title">OCR image (AB)</string>
+    <string name="piko_newx_mega_ocr_image_summary">Extract text from a picked or clipboard image on-device with X's bundled ML Kit Latin model. Nothing is uploaded. Requires the AB toggle above.</string>
+    <string name="piko_newx_mega_x_games_title">X games (AB)</string>
+    <string name="piko_newx_mega_x_games_summary">Play the offline HTML5 games bundled in X (assets/x-games). No network, scores stay on device. Requires the AB toggle above.</string>
+    <string name="piko_newx_mega_grok_voice_components_title">Grok voice components (AB)</string>
+    <string name="piko_newx_mega_grok_voice_components_summary">Enable or disable X's Grok voice assistant components. Android still asks before making X the default assistant. Requires the AB toggle above.</string>
 </resources>
