@@ -667,4 +667,16 @@
     <string name="piko_newx_mega_show_relay_leak_log_summary">Show direct X hosts blocked by the relay kill-switch in this session.</string>
     <string name="piko_newx_mega_show_visibility_report_title">Show visibility report</string>
     <string name="piko_newx_mega_show_visibility_report_summary">Show locally recorded impressions of your own posts. Enable visibility analytics first.</string>
+    <string name="piko_newx_mega1253_video_resume_speed_title">Video resume + speed hold (12.53)</string>
+    <string name="piko_newx_mega1253_video_resume_speed_summary">Resume videos where you left off and hold in the media gallery to change speed. Flag preset, needs restart; may already be on from the server.</string>
+    <string name="piko_newx_mega1253_alt_text_compose_title">Alt text in composer (12.53)</string>
+    <string name="piko_newx_mega1253_alt_text_compose_summary">Show the alt-text editor when composing a post with media. Flag preset, needs restart.</string>
+    <string name="piko_newx_mega1253_native_scheduling_title">Native post scheduling picker (12.53)</string>
+    <string name="piko_newx_mega1253_native_scheduling_summary">Scheduled-post picker fixes: leave prompt tray and live picker time. The server still publishes the scheduled post. Flag preset, needs restart.</string>
+    <string name="piko_newx_mega1253_immersive_playlist_title">Immersive player playlist (12.53)</string>
+    <string name="piko_newx_mega1253_immersive_playlist_summary">Playlist UI inside the immersive media player. Flag preset, needs restart.</string>
+    <string name="piko_newx_mega1253_search_type_filter_title">Search content-type filter (12.53)</string>
+    <string name="piko_newx_mega1253_search_type_filter_summary">Filter search by content type, with smart-pill typeahead filters. Flag preset, needs restart.</string>
+    <string name="piko_newx_mega1253_home_widgets_title">Home-screen widgets (12.53)</string>
+    <string name="piko_newx_mega1253_home_widgets_summary">Calls and scores home-screen widgets. Scores content may be region gated by the server. Flag preset, needs restart.</string>
 </resources>

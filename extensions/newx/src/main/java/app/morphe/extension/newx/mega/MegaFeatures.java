@@ -119,6 +119,39 @@ public final class MegaFeatures {
                 "bookmarks_tray_android_enabled");
         // Paywall/upsell hiding is owned by "Hide premium upsell"; AA does
         // not duplicate those flags.
+
+        // X 12.53 scan presets. Every flag name below was verified present
+        // in the 12.53.0 dex and unused in piko before; the entry point is
+        // X's own code reading the flag, so no new UI hook is needed. All
+        // default OFF. Server rollout may already enable some of these, in
+        // which case the toggle is a no-op rather than a breakage.
+        // Resume playback position + hold-to-speed in the media gallery.
+        flags(enabled(id("mega1253_video_resume_speed"), false), true,
+                "android_media_playback_resume_position_enabled",
+                "android_media_gallery_video_speed_hold_enabled");
+        // Alt-text editor entry in the composer / photo editor.
+        flags(enabled(id("mega1253_alt_text_compose"), false), true,
+                "alt_text_compose_enabled");
+        // Native scheduled-post picker fixes (leave prompt, live time).
+        // The server still executes the scheduled post.
+        flags(enabled(id("mega1253_native_scheduling"), false), true,
+                "android_composer_post_scheduling_fixes_enabled",
+                "android_composer_post_scheduling_leave_prompt_tray_enabled",
+                "android_composer_post_scheduling_picker_live_time_enabled");
+        // Playlist UI inside the immersive media player.
+        flags(enabled(id("mega1253_immersive_playlist"), false), true,
+                "android_immersive_media_player_playlist_enabled",
+                "android_immersive_media_player_playlist_tag_enabled");
+        // Search content-type filter + smart-pill typeahead filters.
+        flags(enabled(id("mega1253_search_type_filter"), false), true,
+                "android_search_content_type_filter_enabled",
+                "search_features_smart_pills_typeahead_filters_enabled");
+        // Home-screen widgets (calls / scores). Scores content may be
+        // region gated by the server; the widget host is client-side.
+        flags(enabled(id("mega1253_home_widgets"), false), true,
+                "android_home_widgets_enabled",
+                "android_home_widget_calls_enabled",
+                "android_home_widget_scores_enabled");
     }
 
     /**

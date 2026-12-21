@@ -75,6 +75,19 @@ private val MEGA_TOGGLES = listOf(
     MegaToggle("mega_multi_account_vault", false, reboot = false),
 )
 
+// X 12.53 scan (2026-12-21): flag names verified present in the 12.53 dex
+// and not used anywhere in piko before. All default OFF + reboot, because
+// flag presets are only registered at Application.onCreate. Orders start
+// after the 731-734 entry-point actions, so they cannot reuse 700+index.
+private val MEGA_1253_TOGGLES = listOf(
+    MegaToggle("mega1253_video_resume_speed", false),
+    MegaToggle("mega1253_alt_text_compose", false),
+    MegaToggle("mega1253_native_scheduling", false),
+    MegaToggle("mega1253_immersive_playlist", false),
+    MegaToggle("mega1253_search_type_filter", false),
+    MegaToggle("mega1253_home_widgets", false),
+)
+
 private object MegaOkHttpBuilderBuildFingerprint : Fingerprint(
     definingClass = "Lokhttp3/OkHttpClient\$Builder;",
     name = "build",
@@ -180,6 +193,16 @@ val megaFeaturePackPatch = patch(
                 handlerClassDescriptor =
                     "${MEGA_PACKAGE}MegaReportActions\$VisibilityReportAction;",
             )
+            // X 12.53 flag presets, after the 731-734 entry actions.
+            MEGA_1253_TOGGLES.forEachIndexed { index, mega ->
+                toggle(
+                    id = "newx.advanced.${mega.suffix}",
+                    strings = settingStrings("piko_newx_${mega.suffix}"),
+                    order = 735 + index,
+                    defaultValue = mega.default,
+                    rebootApp = mega.reboot,
+                )
+            }
         }
     }
 
