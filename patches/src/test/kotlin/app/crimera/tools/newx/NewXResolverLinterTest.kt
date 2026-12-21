@@ -904,8 +904,42 @@ class NewXResolverLinterTest {
                 "Lfixture/Like;", "render", emptyList(), "V", AccessFlags.STATIC.value,
                 emptySet(), emptySet(), code.methodImplementation,
             ))
-            assertEquals("active", method.injectActivatedLikeTint(0).field.name)
+            assertEquals("active", method.injectActivatedLikeTint(0).field?.name)
         }
+    }
+
+    @Test
+    fun `like tint accepts an inlined packed color constant in the active branch`() {
+        val code = MethodImplementationBuilder(9).apply {
+            addInstruction("sget-object v1, Lfixture/Action;->Unfavorite:Lfixture/Action;".toInstruction())
+            addInstruction(BuilderInstruction22t(Opcode.IF_NE, 0, 1, getLabel("inactive")))
+            addInstruction("const/4 v2, 0x1".toInstruction())
+            addInstruction(BuilderInstruction10t(Opcode.GOTO, getLabel("join")))
+            addLabel("inactive")
+            addInstruction("const/4 v2, 0x0".toInstruction())
+            addLabel("join")
+            addInstruction("iget-object v6, v0, Lfixture/Action;->modifier:Landroidx/compose/ui/Modifier;".toInstruction())
+            addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 2, getLabel("normal")))
+            // 12.53 inlines the activated tint: packed sRGB 0xFFF91880, zero below.
+            addInstruction("const-wide v3, -0x6e78000000000L".toInstruction())
+            addInstruction(BuilderInstruction10t(Opcode.GOTO, getLabel("render")))
+            addLabel("normal")
+            addInstruction("move-wide v3, v7".toInstruction())
+            addLabel("render")
+            addInstruction(
+                "invoke-static {v5, v6, v3, v4}, Lcom/fixture/Icons;->render(Ljava/lang/String;Landroidx/compose/ui/Modifier;J)V"
+                    .toInstruction(),
+            )
+            addInstruction("return-void".toInstruction())
+        }
+        val method = MutableMethod(ImmutableMethod(
+            "Lfixture/Like;", "render", emptyList(), "V", AccessFlags.STATIC.value,
+            emptySet(), emptySet(), code.methodImplementation,
+        ))
+        val instructionCount = method.instructions.size
+        val resolved = method.injectActivatedLikeTint(0)
+        assertNull(resolved.field)
+        assertEquals(instructionCount + 2, method.instructions.size)
     }
 
     @Test
