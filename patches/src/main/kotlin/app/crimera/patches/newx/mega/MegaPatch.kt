@@ -146,6 +146,45 @@ private val MEGA_BATCHD_TOGGLES = listOf(
     MegaToggle("mega_batchd_anti_delete", 840, false, reboot = false),
     MegaToggle("mega_batchd_webhook", 841, false, reboot = false),
     MegaToggle("mega_batchd_auto_archive", 842, false, reboot = false),
+// Batch E candidate features (orders 870-891; 892-899 reserved). All
+// default OFF and read live (no reboot): ghost compose, composer
+// templates + offline thread queue, timeline dedupe, advanced filter
+// (score + expiry mutes; also wires the existing regex filter into the
+// timeline), per-source captured-media download, OCR + translate, batch
+// face blur + EXIF strip, one-hand floating button, full local backup,
+// and local stats. Each toggle gates the action(s) directly below it.
+private val MEGA_EXTRA_TOGGLES = listOf(
+    MegaToggle("mega_extra_ghost_compose", 870, false, reboot = false),
+    MegaToggle("mega_extra_composer_templates", 872, false, reboot = false),
+    MegaToggle("mega_extra_timeline_dedupe", 875, false, reboot = false),
+    MegaToggle("mega_extra_advanced_filter", 877, false, reboot = false),
+    MegaToggle("mega_extra_thread_media_download", 879, false, reboot = false),
+    MegaToggle("mega_extra_ocr_translate", 881, false, reboot = false),
+    MegaToggle("mega_extra_face_blur_exif", 883, false, reboot = false),
+    MegaToggle("mega_extra_one_hand_floating", 885, false, reboot = false),
+    MegaToggle("mega_extra_full_backup", 887, false, reboot = false),
+    MegaToggle("mega_extra_local_stats", 890, false, reboot = false),
+)
+
+private data class MegaExtraAction(
+    val suffix: String,
+    val order: Int,
+    val handler: String,
+)
+
+private val MEGA_EXTRA_ACTIONS = listOf(
+    MegaExtraAction("mega_extra_ghost_compose_manage", 871, "MegaExtraActions\$GhostComposeAction"),
+    MegaExtraAction("mega_extra_composer_templates_manage", 873, "MegaExtraActions\$ComposerTemplatesAction"),
+    MegaExtraAction("mega_extra_thread_queue", 874, "MegaExtraActions\$ThreadQueueAction"),
+    MegaExtraAction("mega_extra_dedupe_status", 876, "MegaExtraActions\$DedupeStatusAction"),
+    MegaExtraAction("mega_extra_advanced_filter_manage", 878, "MegaExtraActions\$AdvancedFilterAction"),
+    MegaExtraAction("mega_extra_thread_media_download_manage", 880, "MegaExtraActions\$ThreadMediaDownloadAction"),
+    MegaExtraAction("mega_extra_ocr_translate_manage", 882, "MegaExtraMediaActions\$OcrTranslateAction"),
+    MegaExtraAction("mega_extra_face_blur_exif_manage", 884, "MegaExtraMediaActions\$FaceBlurExifAction"),
+    MegaExtraAction("mega_extra_one_hand_settings", 886, "MegaExtraActions\$OneHandSettingsAction"),
+    MegaExtraAction("mega_extra_full_backup_export", 888, "MegaExtraActions\$FullBackupExportAction"),
+    MegaExtraAction("mega_extra_full_backup_import", 889, "MegaExtraActions\$FullBackupImportAction"),
+    MegaExtraAction("mega_extra_local_stats_manage", 891, "MegaExtraActions\$LocalStatsAction"),
 )
 
 private object MegaOkHttpBuilderBuildFingerprint : Fingerprint(
@@ -585,6 +624,29 @@ val megaFeaturePackPatch = patch(
                 order = 853,
                 handlerClassDescriptor = "${MEGA_PACKAGE}MegaBatchDActions\$ClearCacheAction;",
             )
+            // Batch E (orders 870-891): toggles and their entry actions
+            // interleaved by order so each action sits under its toggle.
+            val extraByOrder = (
+                MEGA_EXTRA_TOGGLES.map { it.order to it } +
+                    MEGA_EXTRA_ACTIONS.map { it.order to it }
+                ).sortedBy { it.first }
+            extraByOrder.forEach { (_, item) ->
+                when (item) {
+                    is MegaToggle -> toggle(
+                        id = "newx.advanced.${item.suffix}",
+                        strings = settingStrings("piko_newx_${item.suffix}"),
+                        order = item.order,
+                        defaultValue = item.default,
+                        rebootApp = item.reboot,
+                    )
+                    is MegaExtraAction -> action(
+                        id = "newx.advanced.${item.suffix}",
+                        strings = settingStrings("piko_newx_${item.suffix}"),
+                        order = item.order,
+                        handlerClassDescriptor = "${MEGA_PACKAGE}${item.handler};",
+                    )
+                }
+            }
         }
     }
 
@@ -696,27 +758,29 @@ val megaFeaturePackPatch = patch(
                 element.parentNode.removeChild(element)
                 queriesRemoved++
             }
-            // E undo delay: notification Batalkan/Kirim-sekarang actions
-            // target this receiver (explicit intent, exported=false),
-            // following the NewX crash-log receiver pattern.
-            val receiverName =
-                "app.morphe.extension.newx.mega.MegaUndoCancelReceiver"
+            // E undo delay + batch E ghost compose: notification/alarm
+            // actions target these receivers (explicit intents,
+            // exported=false), following the NewX crash-log pattern.
+            val receiverNames = listOf(
+                "app.morphe.extension.newx.mega.MegaUndoCancelReceiver",
+                "app.morphe.extension.newx.mega.MegaExtraReceiver",
+            )
             val existingReceivers = manifest.getElementsByTagName("receiver")
-            var receiverDeclared = false
+            val declaredReceivers = mutableSetOf<String>()
             for (i in 0 until existingReceivers.length) {
                 val element = existingReceivers.item(i) as Element
-                if (element.getAttribute("android:name") == receiverName) {
-                    receiverDeclared = true
-                    break
-                }
+                declaredReceivers.add(element.getAttribute("android:name"))
             }
             val applicationElement =
                 manifest.getElementsByTagName("application").item(0) as? Element
-            if (!receiverDeclared && applicationElement != null) {
-                val receiver = document.createElement("receiver")
-                receiver.setAttribute("android:name", receiverName)
-                receiver.setAttribute("android:exported", "false")
-                applicationElement.appendChild(receiver)
+            if (applicationElement != null) {
+                for (receiverName in receiverNames) {
+                    if (receiverName in declaredReceivers) continue
+                    val receiver = document.createElement("receiver")
+                    receiver.setAttribute("android:name", receiverName)
+                    receiver.setAttribute("android:exported", "false")
+                    applicationElement.appendChild(receiver)
+                }
             }
         }
         println("Mega pack manifest: queriesRemoved=$queriesRemoved")

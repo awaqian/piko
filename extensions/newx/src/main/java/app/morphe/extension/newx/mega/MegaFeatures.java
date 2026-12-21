@@ -65,6 +65,7 @@ public final class MegaFeatures {
         try {
             // Batch C app-lock lifecycle hook; toggle read per resume.
             MegaBatchExtras.initAppLock();
+            MegaExtra.init();
         } catch (Throwable ignored) { }
 
         // G: debug UI only, never internal endpoints.
@@ -237,6 +238,7 @@ public final class MegaFeatures {
             addOnceBeforeRelay(application, MegaQuota.INTERCEPTOR);
             addOnceBeforeRelay(application, MegaMedia.INTERCEPTOR);
             addOnceBeforeRelay(application, MegaLocal.INTERCEPTOR);
+            addOnceBeforeRelay(application, MegaExtra.INTERCEPTOR);
         } catch (Throwable ignored) { }
     }
 

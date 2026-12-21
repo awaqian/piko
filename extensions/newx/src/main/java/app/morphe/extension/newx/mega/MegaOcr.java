@@ -180,7 +180,7 @@ public final class MegaOcr {
     }
 
     /** Decodes downsampled to {@link #MAX_IMAGE_EDGE} and applies EXIF rotation. */
-    private static Bitmap decodeBitmap(Activity activity, Uri uri) throws Exception {
+    static Bitmap decodeBitmap(Activity activity, Uri uri) throws Exception {
         BitmapFactory.Options bounds = new BitmapFactory.Options();
         bounds.inJustDecodeBounds = true;
         try (InputStream input = activity.getContentResolver().openInputStream(uri)) {

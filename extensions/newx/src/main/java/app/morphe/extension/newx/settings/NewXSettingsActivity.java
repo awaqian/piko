@@ -7,6 +7,8 @@ import androidx.annotation.Nullable;
 import app.morphe.extension.crimera.settings.PikoSettingsActivity;
 import app.morphe.extension.newx.featureswitches.FeatureSwitchImportExport;
 import app.morphe.extension.newx.mega.MegaBatchMl;
+import app.morphe.extension.newx.mega.MegaExtraActions;
+import app.morphe.extension.newx.mega.MegaExtraMediaActions;
 import app.morphe.extension.newx.mega.MegaOcr;
 import app.morphe.extension.newx.misc.UpdateFont;
 
@@ -25,6 +27,12 @@ public final class NewXSettingsActivity extends PikoSettingsActivity {
             return;
         }
         if (MegaBatchMl.handleActivityResult(this, requestCode, resultCode, data)) {
+            return;
+        }
+        if (MegaExtraActions.handleActivityResult(this, requestCode, resultCode, data)) {
+            return;
+        }
+        if (MegaExtraMediaActions.handleActivityResult(this, requestCode, resultCode, data)) {
             return;
         }
         MegaOcr.handleActivityResult(this, requestCode, resultCode, data);

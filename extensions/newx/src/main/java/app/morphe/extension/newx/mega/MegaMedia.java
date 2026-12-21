@@ -208,7 +208,7 @@ public final class MegaMedia {
 
         if (isGroupMediaHarvestEnabled() || isBulkDownloadExportEnabled()) {
             try {
-                captureFromResponse(response);
+                captureFromResponse(response, sourceOf(request));
             } catch (Throwable t) {
                 Log.w(TAG, "media capture failed", t);
             }
@@ -243,7 +243,7 @@ public final class MegaMedia {
         return false;
     }
 
-    private static void captureFromResponse(Response response) {
+    private static void captureFromResponse(Response response, String source) {
         ResponseBody body = response.body();
         if (body == null) {
             return;
@@ -278,7 +278,7 @@ public final class MegaMedia {
             found.add(trimUrlTail(legacy.group(1)));
         }
         if (!found.isEmpty()) {
-            recordCaptured(found);
+            recordCaptured(found, source);
         }
     }
 
@@ -358,12 +358,24 @@ public final class MegaMedia {
         prefs.edit().putString(PREFS_KEY_CAPTURED, array.toString()).apply();
     }
 
-    private static void recordCaptured(List<String> urls) {
+    private static void recordCaptured(List<String> urls, String source) {
         synchronized (STORE_LOCK) {
             ensureStoreLoadedLocked();
             boolean changed = false;
             for (String url : urls) {
-                if (url == null || url.isEmpty() || CAPTURED.containsKey(url)) {
+                if (url == null || url.isEmpty()) {
+                    continue;
+                }
+                JSONObject existing = CAPTURED.get(url);
+                if (existing != null) {
+                    // Backfill the source on entries captured before tagging.
+                    if (source != null && !source.isEmpty()
+                            && existing.optString("source", "").isEmpty()) {
+                        try {
+                            existing.put("source", source);
+                            changed = true;
+                        } catch (Exception ignored) { }
+                    }
                     continue;
                 }
                 JSONObject entry = new JSONObject();
@@ -371,6 +383,9 @@ public final class MegaMedia {
                     entry.put("url", url);
                     entry.put("kind", kindOf(url));
                     entry.put("captured_at", System.currentTimeMillis());
+                    if (source != null && !source.isEmpty()) {
+                        entry.put("source", source);
+                    }
                 } catch (Exception ignored) {
                     continue;
                 }
@@ -408,6 +423,114 @@ public final class MegaMedia {
             ensureStoreLoadedLocked();
             CAPTURED.clear();
             persistStoreLocked();
+        }
+    }
+
+    /**
+     * Source operation of the request that carried the media (GraphQL
+     * operation name from the path, e.g. TweetDetail / UserMedia /
+     * HomeTimeline), used to group captures per thread/profile. Only the
+     * operation name is stored, never the full URL or query.
+     */
+    private static String sourceOf(Request request) {
+        try {
+            String path = request.url().encodedPath();
+            if (path == null || path.isEmpty()) return "";
+            int slash = path.lastIndexOf('/');
+            String last = slash >= 0 ? path.substring(slash + 1) : path;
+            return last.replaceAll("[^A-Za-z0-9._-]", "_");
+        } catch (Throwable ignored) {
+            return "";
+        }
+    }
+
+    /** Copies of captured entries (url/kind/captured_at/source), oldest first. */
+    public static List<JSONObject> capturedEntries() {
+        synchronized (STORE_LOCK) {
+            ensureStoreLoadedLocked();
+            List<JSONObject> entries = new ArrayList<>();
+            for (JSONObject entry : CAPTURED.values()) {
+                try {
+                    entries.add(new JSONObject(entry.toString()));
+                } catch (Exception ignored) { }
+            }
+            return entries;
+        }
+    }
+
+    /**
+     * Downloads a subset of captured URLs (one thread/profile group) into
+     * Downloads/piko-bulk/<folderName> with manifest.txt/.json beside the
+     * files. Same resume/dedupe rules as downloadAllCaptured.
+     * Returns how many URLs were queued.
+     */
+    public static int downloadCapturedSubset(
+            Context context, List<String> urls, String folderName) {
+        final Context appContext = context != null ? context.getApplicationContext() : Utils.getContext();
+        final List<String> queued = urls == null ? new ArrayList<>() : new ArrayList<>(urls);
+        final String safeFolder = folderName == null || folderName.isEmpty()
+                ? "subset" : folderName.replaceAll("[^A-Za-z0-9._-]", "_");
+        Thread thread = new Thread(() -> {
+            File parent = bulkFolder(appContext);
+            if (parent == null) {
+                Log.w(TAG, "subset download: no writable folder");
+                return;
+            }
+            File folder = new File(parent, safeFolder);
+            if (!folder.isDirectory() && !folder.mkdirs()) {
+                Log.w(TAG, "subset download: cannot create " + folder);
+                return;
+            }
+            int done = 0;
+            int skipped = 0;
+            int failed = 0;
+            for (String url : queued) {
+                File target = new File(folder, bulkFileName(url));
+                if (target.isFile() && target.length() > 0) {
+                    skipped++;
+                    continue;
+                }
+                if (downloadOne(url, target)) {
+                    done++;
+                } else {
+                    failed++;
+                }
+            }
+            writeSubsetManifests(folder, queued);
+            Log.i(TAG, "subset download finished: done=" + done
+                    + " skipped=" + skipped + " failed=" + failed
+                    + " folder=" + folder.getAbsolutePath());
+        }, "piko-mega-subset");
+        thread.setDaemon(true);
+        thread.start();
+        return queued.size();
+    }
+
+    private static void writeSubsetManifests(File folder, List<String> urls) {
+        try {
+            StringBuilder txt = new StringBuilder();
+            JSONArray array = new JSONArray();
+            for (String url : urls) {
+                txt.append(url).append('\n');
+                JSONObject item = new JSONObject();
+                item.put("url", url);
+                item.put("kind", kindOf(url));
+                item.put("file", bulkFileName(url));
+                array.put(item);
+            }
+            JSONObject manifest = new JSONObject();
+            manifest.put("schema", "piko.mega.subset-manifest/1");
+            manifest.put("generated_at", System.currentTimeMillis());
+            manifest.put("folder", folder.getName());
+            manifest.put("media", array);
+            try (FileOutputStream out = new FileOutputStream(new File(folder, "manifest.txt"))) {
+                out.write(txt.toString().getBytes(StandardCharsets.UTF_8));
+            }
+            try (FileOutputStream out = new FileOutputStream(new File(folder, "manifest.json"))) {
+                out.write(manifest.toString(2).getBytes(StandardCharsets.UTF_8));
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "subset manifest export failed", e);
         }
     }
 

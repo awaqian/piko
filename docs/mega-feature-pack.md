@@ -28,3 +28,18 @@ AC encrypted local backup, AD permission diet/payments off.
 
 Server-gated and not opened: X Money/KYC, Premium/edit/long post,
 calling booking, Grok quota, age/region gates, DM content of non-members.
+
+Batch E candidates (Advanced orders 870-891, all default OFF, live toggles):
+ghost compose (local scheduled drafts + alarm notification, manual send via
+prefilled composer — no unattended posting), composer templates with
+variables + offline thread queue, timeline dedupe (per-pass id/content
+hash), advanced filter (scored regex rules + expiry word/account mutes;
+the Y regex filter is now wired into the timeline filter), captured-media
+download grouped by source operation (thread/profile) with manifest,
+OCR + translate (on-device OCR, online translator provider — no offline
+translate model is bundled in X), batch face blur (framework FaceDetector,
+frontal faces, confirm-before-save) + EXIF strip, one-hand in-app floating
+button (no overlay permission), full local backup (all catalog settings +
+post-filter rules + mega prefs, PBKDF2/AES-GCM, no cookies/tokens/captures),
+and local stats (unique posts seen, scroll-time estimate, session quota
+from Content-Length headers).

@@ -13,6 +13,7 @@ import java.util.function.Supplier;
 
 import app.morphe.extension.newx.filteredreplies.FilteredRepliesStore;
 import app.morphe.extension.newx.mega.MegaBatchD;
+import app.morphe.extension.newx.mega.MegaExtra;
 import app.morphe.extension.newx.settings.NewXLogger;
 import app.morphe.extension.crimera.settings.SettingsRegistry;
 import app.morphe.extension.newx.postfilter.PostFilterMatcher;
@@ -130,6 +131,18 @@ public final class NewXTimelineFilter {
     /** Applies all selected timeline filters in one traversal of the immutable item tree. */
     public static Object filterTimelineItems(Object timelineItems) {
         if (timelineItems == null) return null;
+        // Batch E: dedupe / advanced filter / stats counting, plus the
+        // existing regex filter which previously had no timeline caller.
+        // Pass-scoped state lives in MegaExtra; see checkPost.
+        boolean megaPass = MegaExtra.beginTimelinePass();
+        try {
+            return filterTimelineItemsInPass(timelineItems);
+        } finally {
+            if (megaPass) MegaExtra.endTimelinePass();
+        }
+    }
+
+    private static Object filterTimelineItemsInPass(Object timelineItems) {
 
         // Batch D (orders 840-842): local cache / webhook / auto-archive
         // capture rides this pass; no-op unless a Batch D toggle is on.
@@ -598,7 +611,8 @@ private static Object filterTimelineItems(
                 && (aiSourcesToHide == null || aiSourcesToHide.isEmpty())
                 && (!filterTimeline && !filterThread || verifiedTypesToHide == null || verifiedTypesToHide.isEmpty())
                 && !hideDiscoverMore
-                && !hideVideosForYou) {
+                && !hideVideosForYou
+                && !MegaExtra.timelinePassActive()) {
             return timelineItems;
         }
         if (!(timelineItems instanceof Iterable<?> iterable)) return timelineItems;
@@ -683,6 +697,9 @@ private static Object filterTimelineItems(
             Supplier<FilterResult> filter
     ) {
         if (memo == null || original == null) return filter.get();
+        // Mega pass decisions depend on per-pass state (dedupe) and live
+        // rules, so memoized keep/remove results must not replay here.
+        if (MegaExtra.timelinePassActive()) return filter.get();
         MemoEntry cached = memo.lookup(original);
         if (cached != null) {
             try {
@@ -991,6 +1008,21 @@ private static Object filterTimelineItems(
                 }
             }
             if (isAiGenerated(item, aiSourcesToHide, modelAccess)) return FilterResult.remove();
+            if (MegaExtra.timelinePassActive()) {
+                try {
+                    String megaPostId =
+                            NewXUtils.identifierToString(modelAccess.getPostId(item));
+                    if (MegaExtra.checkPost(
+                            megaPostId,
+                            modelAccess.getPostTextForFilter(item),
+                            modelAccess.getPostAuthorScreenName(item))) {
+                        return FilterResult.remove();
+                    }
+                } catch (RuntimeException exception) {
+                    markUncacheable();
+                    logFailure("mega extra timeline check", exception);
+                }
+            }
         }
         if (modelAccess.isModule(item)) {
             return filterModule(
