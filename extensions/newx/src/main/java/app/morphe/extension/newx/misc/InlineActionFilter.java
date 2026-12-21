@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
+import app.morphe.extension.newx.mega.MegaLocal;
 import app.morphe.extension.newx.settings.NewXLogger;
 
 public final class InlineActionFilter {
@@ -42,6 +43,10 @@ public final class InlineActionFilter {
         if (hiddenActionIds != null && !hiddenActionIds.isEmpty()) {
             actions = filterHiddenActions(actions, hiddenActionIds);
         }
+        // Mega I (hide metrics): no-op unless mega_hide_metrics is ON, in
+        // which case counted entries lose their count and ViewCount is
+        // removed before the download action is appended.
+        actions = MegaLocal.stripInlineMetrics(actions);
         return InlineDownloadButton.addAction(actions, presenter);
     }
 

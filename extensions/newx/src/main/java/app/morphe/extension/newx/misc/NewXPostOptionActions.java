@@ -12,6 +12,10 @@ public final class NewXPostOptionActions {
     public static final String FILTERED_REPLIES_ACTION = "ServerFeedbackAction";
     public static final String CRASH_APP_ACTION = "AppealWarning";
     public static final String TRANSLATE_ACTION = "ProtectedRetweetEdu";
+    // Mega H (copy post text). Verified present in X 12.53 PostActionType and
+    // referenced only by the enum itself + DB serialization maps, like the
+    // other carriers above, so it does not collide with a native menu row.
+    public static final String COPY_TEXT_ACTION = "FosnrAppealWarning";
 
     private NewXPostOptionActions() {
     }

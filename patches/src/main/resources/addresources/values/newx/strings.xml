@@ -620,9 +620,9 @@
     <string name="piko_newx_mega_video_quality_4k_title">Highest video quality and 4K upload (D)</string>
     <string name="piko_newx_mega_video_quality_4k_summary">Prefer highest video variants and enable 4K upload flag. Uses more data.</string>
     <string name="piko_newx_mega_copy_text_title">Copy post text (H)</string>
-    <string name="piko_newx_mega_copy_text_summary">Copy post text to clipboard from piko actions.</string>
+    <string name="piko_newx_mega_copy_text_summary">Adds a Copy post text item to the post menu that copies the post text to the clipboard.</string>
     <string name="piko_newx_mega_hide_metrics_title">Hide view counts and metrics (I)</string>
-    <string name="piko_newx_mega_hide_metrics_summary">Hide public view/like metrics where piko renders them.</string>
+    <string name="piko_newx_mega_hide_metrics_summary">Hides reply, repost, like and bookmark counts on post action bars and removes the view-count button.</string>
     <string name="piko_newx_mega_dm_ghost_title">DM ghost (F)</string>
     <string name="piko_newx_mega_dm_ghost_summary">Block DM mark-read/seen requests and screen-capture detection callbacks.</string>
     <string name="piko_newx_mega_undo_delay_title">Client undo delay (E)</string>

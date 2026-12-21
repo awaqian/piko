@@ -5,6 +5,13 @@ import app.crimera.bytecode.methodReference
 import app.crimera.patches.newx.misc.extension.newXExtensionPatch
 import app.crimera.patches.newx.misc.extension.newXInitHook
 import app.crimera.patches.newx.misc.featureflags.featureFlagPatch
+import app.crimera.patches.newx.misc.inlineactions.customizeNewXInlineActionsPatch
+import app.crimera.patches.newx.misc.postoptions.COPY_TEXT_ACTION
+import app.crimera.patches.newx.misc.postoptions.newXPostOption
+import app.crimera.patches.newx.models.newXTimelineModelResolutionPatch
+import app.crimera.patches.newx.models.patchBridge
+import app.crimera.patches.newx.models.requireBridge
+import app.crimera.patches.newx.models.resolvedNewXTimelineModels
 import app.crimera.patches.newx.settings.Categories
 import app.crimera.patches.newx.settings.newXSettings
 import app.crimera.patches.newx.utils.Constants.COMPATIBILITY_NEW_X
@@ -19,6 +26,7 @@ import app.morphe.patcher.patch.classDefForEach
 import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
+import app.morphe.patcher.util.p0Register
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
@@ -38,6 +46,7 @@ import org.w3c.dom.Element
 private const val MEGA_PACKAGE = "Lapp/morphe/extension/newx/mega/"
 private const val MEGA_FEATURES = "${MEGA_PACKAGE}MegaFeatures;"
 private const val MEGA_PRIVACY = "${MEGA_PACKAGE}MegaPrivacy;"
+private const val MEGA_COPY_TEXT_HANDLER = "${MEGA_PACKAGE}MegaCopyTextHandler;"
 
 private data class MegaToggle(val suffix: String, val default: Boolean, val reboot: Boolean = true)
 
@@ -139,7 +148,8 @@ val megaFeaturePackPatch = patch(
     description = "All client-feasible features from the 2026-12-18 X reverse-engineering reports, " +
         "each with its own Advanced toggle: Swiss privacy total, Swiss WebView cage, group chat " +
         "media harvest, anti-tracking, relay kill-switch, hide seen, PiP/audio-only, debug menu, " +
-        "Grok translate/Imagine presets, video quality, DM ghost, Spaces/XChat extras, flag " +
+        "Grok translate/Imagine presets, video quality, copy post text, hide metrics, DM ghost, " +
+        "Spaces/XChat extras, flag " +
         "presets, bulk download, media vault, text-only saver, scheduler, regex filter, local " +
         "analytics, encrypted backup, permission diet, sports hubs and multi-account vault. " +
         "Server-gated features are not opened. Manifest parts apply at patch time.",
@@ -148,7 +158,15 @@ val megaFeaturePackPatch = patch(
     unsupportedOnMount(default = false)
     compatibleWith(COMPATIBILITY_NEW_X)
     category("NewX patches")
-    dependsOn(newXExtensionPatch, featureFlagPatch)
+    // customizeNewXInlineActionsPatch installs the InlineActionFilter hook
+    // that Mega I (hide metrics) rides on, so I works even if the user
+    // deselected that patch on its own (same pattern as Inline download).
+    dependsOn(
+        newXExtensionPatch,
+        featureFlagPatch,
+        newXTimelineModelResolutionPatch,
+        customizeNewXInlineActionsPatch,
+    )
 
     newXSettings {
         category(Categories.ADVANCED) {
@@ -256,7 +274,37 @@ val megaFeaturePackPatch = patch(
         }
     }
 
+    // H: "Copy post text" post-menu option (toggle mega_copy_text gates its
+    // appearance in the handler). Carrier/icon verified against X 12.53:
+    // FosnrAppealWarning exists in PostActionType and is otherwise unused,
+    // ic_vector_copy_stroke exists in resources.arsc. Order after the
+    // existing contributions (Translate 250, Browse 260, Filtered 270,
+    // Crash 280).
+    newXPostOption(
+        handlerDescriptor = MEGA_COPY_TEXT_HANDLER,
+        actionName = COPY_TEXT_ACTION,
+        iconResourceName = "ic_vector_copy_stroke",
+        order = 290,
+    )
+
     execute {
+        // H bridge: typed read of the timeline post's text getter, same
+        // model resolution as the Translator readPostText bridge. The cast
+        // throws for a non-post timeline item; the handler treats that as
+        // "no post".
+        val timelineModels = resolvedNewXTimelineModels()
+        val copyTextHandlerClass = mutableClassDefBy(MEGA_COPY_TEXT_HANDLER)
+        val readPostText = copyTextHandlerClass.requireBridge(
+            "readPostText", "Ljava/lang/Object;", "Ljava/lang/String;",
+        )
+        readPostText.patchBridge {
+            val post = readPostText.p0Register
+            checkCast(post, timelineModels.postDescriptor)
+            invokeVirtual(timelineModels.postTextGetter, post)
+            moveResult(post, "Ljava/lang/String;")
+            returnObject(post)
+        }
+
         // Flag presets + privacy/local init at Application.onCreate.
         newXInitHook.fingerprint.method.insertHook(
             index = 0,

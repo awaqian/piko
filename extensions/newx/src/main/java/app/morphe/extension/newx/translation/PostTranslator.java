@@ -116,6 +116,20 @@ public final class PostTranslator {
         }
     }
 
+    /**
+     * Visible text for a timeline post, for other post-menu options (Mega H
+     * copy text). Uses the canonical-post / note / display-range bridges when
+     * the Translator patch patched them; otherwise falls back to the raw
+     * timeline text the caller already read through its own bridge.
+     */
+    public static String visiblePostText(Object timelinePost, String rawText) {
+        try {
+            return visibleText(readCanonicalPostOrNull(timelinePost), rawText);
+        } catch (RuntimeException exception) {
+            return rawText;
+        }
+    }
+
     /** Returns true when this request was accepted in place of NewX's original Grok request. */
     public static boolean translate(Object presenter, Object callback) {
         if (!inlineEnabled()) return false;

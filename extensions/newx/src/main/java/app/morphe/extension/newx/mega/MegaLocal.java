@@ -16,6 +16,9 @@ import org.json.JSONObject;
 
 import java.io.File;
 import java.io.FileInputStream;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
@@ -29,6 +32,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
@@ -612,6 +616,155 @@ public final class MegaLocal {
             return cleaned;
         } catch (Throwable ignored) {
             return text;
+        }
+    }
+
+    /**
+     * I (real hook): strip the metric counts from a post's inline action
+     * entries. Called from {@code InlineActionFilter.filter(...)}, which the
+     * Customize-inline-actions patch injects into X's inline-action state
+     * builder, so this runs on every rendered post action bar.
+     *
+     * <p>Model facts (RE of X 12.53 dex, {@code InlineActionEntry} =
+     * {@code Lcom/x/models/n4;}): fields are {@code (actionType, count: Long,
+     * isEnabled: boolean)} with a public
+     * {@code <init>(PostActionType, Long, boolean)} constructor, and the
+     * renderer formats a count label only when {@code count != null}
+     * (null label otherwise; count 0 would render "0"). So each counted
+     * entry is replaced by a copy with {@code count = null} — reply /
+     * repost / like / bookmark icons stay, their numbers disappear — and
+     * the {@code ViewCount} entry (whose whole purpose is the view metric)
+     * is removed entirely. Field/constructor names are obfuscated per
+     * release, so the copy is built generically by field/constructor types
+     * via reflection, cached per entry class. Any entry whose shape does
+     * not match is kept as-is; a total failure returns the original list,
+     * so the action bar can never be broken by this transform.
+     */
+    public static List<?> stripInlineMetrics(List<?> actions) {
+        return stripInlineMetrics(actions, isHideMetricsEnabled());
+    }
+
+    static List<?> stripInlineMetrics(List<?> actions, boolean enabled) {
+        if (!enabled || actions == null || actions.isEmpty()) return actions;
+        try {
+            List<Object> result = null;
+            int index = 0;
+            for (Object action : actions) {
+                Object stripped = stripInlineMetricEntry(action);
+                if (stripped != action) {
+                    if (result == null) {
+                        result = new ArrayList<>(actions.size());
+                        result.addAll(actions.subList(0, index));
+                    }
+                    if (stripped != null) result.add(stripped);
+                } else if (result != null) {
+                    result.add(action);
+                }
+                index++;
+            }
+            return result == null ? actions : result;
+        } catch (Throwable ignored) {
+            return actions;
+        }
+    }
+
+    /** Returns the entry to keep, a count-less copy, or null to drop it. */
+    private static Object stripInlineMetricEntry(Object action) {
+        if (action == null) return null;
+        try {
+            InlineEntryPlan plan = inlineEntryPlan(action.getClass());
+            if (plan == null) return action;
+            Object actionType = plan.actionTypeField.get(action);
+            if (actionType instanceof Enum<?> enumType
+                    && "ViewCount".equals(enumType.name())) {
+                return null;
+            }
+            if (plan.countField.get(action) == null) return action;
+            return plan.constructor.newInstance(
+                    actionType, null, plan.enabledField.getBoolean(action));
+        } catch (Throwable ignored) {
+            return action;
+        }
+    }
+
+    private static final class InlineEntryPlan {
+        final Constructor<?> constructor;
+        final Field actionTypeField;
+        final Field countField;
+        final Field enabledField;
+
+        InlineEntryPlan(Constructor<?> constructor, Field actionTypeField,
+                        Field countField, Field enabledField) {
+            this.constructor = constructor;
+            this.actionTypeField = actionTypeField;
+            this.countField = countField;
+            this.enabledField = enabledField;
+        }
+    }
+
+    // Null value = shape does not match; cached so the hot render path does
+    // not re-reflect on every post.
+    private static final ConcurrentHashMap<Class<?>, InlineEntryPlan> INLINE_ENTRY_PLANS =
+            new ConcurrentHashMap<>();
+    private static final java.util.Set<Class<?>> INLINE_ENTRY_PLAN_MISSES =
+            ConcurrentHashMap.newKeySet();
+
+    private static InlineEntryPlan inlineEntryPlan(Class<?> entryClass) {
+        InlineEntryPlan cached = INLINE_ENTRY_PLANS.get(entryClass);
+        if (cached != null) return cached;
+        if (INLINE_ENTRY_PLAN_MISSES.contains(entryClass)) return null;
+        InlineEntryPlan plan = resolveInlineEntryPlan(entryClass);
+        if (plan == null) {
+            INLINE_ENTRY_PLAN_MISSES.add(entryClass);
+        } else {
+            INLINE_ENTRY_PLANS.put(entryClass, plan);
+        }
+        return plan;
+    }
+
+    private static InlineEntryPlan resolveInlineEntryPlan(Class<?> entryClass) {
+        try {
+            Constructor<?> constructor = null;
+            for (Constructor<?> candidate : entryClass.getDeclaredConstructors()) {
+                Class<?>[] params = candidate.getParameterTypes();
+                if (params.length == 3
+                        && params[0].isEnum()
+                        && params[1] == Long.class
+                        && params[2] == boolean.class) {
+                    if (constructor != null) return null;
+                    constructor = candidate;
+                }
+            }
+            if (constructor == null) return null;
+            Class<?> actionType = constructor.getParameterTypes()[0];
+            Field actionTypeField = null;
+            Field countField = null;
+            Field enabledField = null;
+            for (Field field : entryClass.getDeclaredFields()) {
+                if (Modifier.isStatic(field.getModifiers())) continue;
+                if (field.getType() == actionType) {
+                    if (actionTypeField != null) return null;
+                    actionTypeField = field;
+                } else if (field.getType() == Long.class) {
+                    if (countField != null) return null;
+                    countField = field;
+                } else if (field.getType() == boolean.class) {
+                    if (enabledField != null) return null;
+                    enabledField = field;
+                } else {
+                    return null;
+                }
+            }
+            if (actionTypeField == null || countField == null || enabledField == null) {
+                return null;
+            }
+            constructor.setAccessible(true);
+            actionTypeField.setAccessible(true);
+            countField.setAccessible(true);
+            enabledField.setAccessible(true);
+            return new InlineEntryPlan(constructor, actionTypeField, countField, enabledField);
+        } catch (Throwable ignored) {
+            return null;
         }
     }
 
