@@ -86,8 +86,7 @@ public final class SwipeSettings {
 
             group(reg, GROUP_AUDIO, "swipepatches_group_audio_title", "swipepatches_group_audio_summary", 200);
             toggle(reg, GROUP_AUDIO, AUDIO, "swipepatches_audio_title", "swipepatches_audio_summary", 100);
-            toggle(reg, GROUP_AUDIO, DUCK, "swipepatches_duck_title", "swipepatches_duck_summary", 200);
-            call(reg, "configureToggle", new Class<?>[]{String.class, boolean.class, boolean.class}, DUCK, Boolean.FALSE, Boolean.FALSE);
+            toggleDefaultOff(reg, GROUP_AUDIO, DUCK, "swipepatches_duck_title", "swipepatches_duck_summary", 200);
         } catch (Throwable t) {
             try { android.util.Log.d("XSwipe", "settings: register failed: " + t); } catch (Throwable ignored) { }
         }
@@ -103,6 +102,14 @@ public final class SwipeSettings {
                 parent, id, title, summary, order);
         // default on (the patch was chosen), no app restart needed
         call(reg, "configureToggle", new Class<?>[]{String.class, boolean.class, boolean.class}, id, Boolean.TRUE, Boolean.FALSE);
+    }
+
+    private static void toggleDefaultOff(Object reg, String parent, String id, String title, String summary, int order) throws Exception {
+        call((Class<?>) reg, "registerToggle", new Class<?>[]{String.class, String.class, String.class, String.class, int.class},
+                parent, id, title, summary, order);
+        // default OFF, configured exactly once (a second configureToggle
+        // logs "Setting configured twice: swipepatches.duck_other_audio")
+        call((Class<?>) reg, "configureToggle", new Class<?>[]{String.class, boolean.class, boolean.class}, id, Boolean.FALSE, Boolean.FALSE);
     }
 
     private static void call(Class<?> reg, String name, Class<?>[] types, Object... args) throws Exception {

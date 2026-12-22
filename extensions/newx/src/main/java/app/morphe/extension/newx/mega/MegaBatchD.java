@@ -140,7 +140,7 @@ public final class MegaBatchD {
 
     private static boolean setting(String id) {
         try {
-            if (!SettingsRegistry.isLoaded()) SettingsRegistry.load();
+            if (!SettingsRegistry.isLoaded()) return false;
             return SettingsRegistry.getBooleanOrDefault(id, false);
         } catch (Throwable ignored) {
             return false;

@@ -158,9 +158,7 @@ public final class MegaMedia {
 
     private static boolean setting(String id) {
         try {
-            if (!SettingsRegistry.isLoaded()) {
-                SettingsRegistry.load();
-            }
+            if (!SettingsRegistry.isLoaded()) return false;
             return SettingsRegistry.getBooleanOrDefault(id, false);
         } catch (Throwable t) {
             return false;

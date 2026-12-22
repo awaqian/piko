@@ -54,6 +54,14 @@ public final class MegaFeatures {
         if (initialized) return;
         initialized = true;
         try {
+            // Mega init runs from XApplication.onCreate before the settings
+            // startup hook. Install the host first so any SettingsRegistry
+            // use below cannot half-load the registry (registrations in,
+            // freeze failed) and crash the real load with duplicate IDs.
+            app.morphe.extension.newx.settings.NewXSettingsHost.install();
+            if (!SettingsRegistry.isLoaded()) SettingsRegistry.load();
+        } catch (Throwable ignored) { }
+        try {
             MegaPrivacy.init();
         } catch (Throwable ignored) { }
         try {

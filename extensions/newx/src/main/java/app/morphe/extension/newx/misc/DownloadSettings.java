@@ -31,8 +31,9 @@ final class DownloadSettings {
      * here instead of assuming the settings activity initialized it.
      */
     private static void ensureLoaded() {
-        if (SettingsRegistry.isLoaded()) return;
-        SettingsRegistry.load();
+        // Never force load(): before SettingsHost.install() it half-registers
+        // every setting, fails freeze, and the startup load then crashes with
+        // duplicate setting IDs. Callers read defaults until the real load.
     }
 
     static String imagesTreeUri() {

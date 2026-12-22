@@ -35,9 +35,7 @@ final class NewXMediaPicker {
     }
 
     private static void saveLayoutMode(String layoutKey) {
-        if (!SettingsRegistry.isLoaded()) {
-            SettingsRegistry.load();
-        }
+        if (!SettingsRegistry.isLoaded()) return;
         Setting<?> setting = SettingsRegistry.settingOrNull(LAYOUT_SETTING_ID);
         if (setting instanceof StringSetting text) {
             text.save(layoutKey);
