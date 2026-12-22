@@ -784,23 +784,56 @@ public final class MegaQuota {
             this.host = host;
         }
 
-        @Override public MediaType contentType() { return delegate.contentType(); }
-        @Override public long contentLength() { return delegate.contentLength(); }
+        // Metering must never break the response the app is reading:
+        // every delegate/metadata/counting failure degrades to
+        // "unknown / uncounted", never to a crash in app code.
+        @Override public MediaType contentType() {
+            try {
+                return delegate.contentType();
+            } catch (Throwable ignored) {
+                return null;
+            }
+        }
+
+        @Override public long contentLength() {
+            try {
+                return delegate.contentLength();
+            } catch (Throwable ignored) {
+                return -1;
+            }
+        }
 
         @Override
-        public BufferedSource source() {
+        public synchronized BufferedSource source() {
             if (source == null) {
                 Source counting = new ForwardingSource(delegate.source()) {
                     @Override
                     public long read(Buffer sink, long byteCount) throws IOException {
                         long read = super.read(sink, byteCount);
-                        if (read > 0) recordBytes(host, read);
+                        if (read > 0) {
+                            try {
+                                recordBytes(host, read);
+                            } catch (Throwable ignored) {
+                                // Counting is best-effort; the bytes
+                                // already read must reach the app.
+                            }
+                        }
                         return read;
                     }
                 };
                 source = Okio.buffer(counting);
             }
             return source;
+        }
+
+        @Override
+        public void close() {
+            // Close the delegate directly instead of the default
+            // source().close(), which would create (and could fail
+            // creating) the counting source for an unread body.
+            try {
+                delegate.close();
+            } catch (Throwable ignored) { }
         }
     }
 

@@ -44,7 +44,9 @@ public final class SwissNetworkInterceptor implements Interceptor {
         // Real network-layer kill-switch (runs AFTER SwissRelayAllHostsInterceptor):
         // if an X host still reaches the wire unrelayed (and is not explicitly
         // marked split-tunnel direct), block it with 503 and log the leak.
-        if (isXHost && !isRelayed && !MegaPrivacy.isRelayHost(host)
+        boolean loginDirect =
+                req.header(SwissRelayAllHostsInterceptor.LOGIN_DIRECT_HEADER) != null;
+        if (isXHost && !isRelayed && !MegaPrivacy.isRelayHost(host) && !loginDirect
                 && req.header(MegaPrivacy.SPLIT_DIRECT_HEADER) == null) {
             boolean killOn = false;
             try {
@@ -67,12 +69,22 @@ public final class SwissNetworkInterceptor implements Interceptor {
 
         Request.Builder builder = null;
 
+        // Login-direct marker is internal only: never send it to X.
+        if (loginDirect) {
+            builder = req.newBuilder()
+                    .removeHeader(SwissRelayAllHostsInterceptor.LOGIN_DIRECT_HEADER)
+                    .removeHeader("X-Relay-Mode")
+                    .removeHeader("X-Relay-Target-Host");
+        }
+
         if (isRelayed && SwissProfile.isRelayAllHostsEnabled()) {
             // Selected egress mode: proton = Worker + Proton Swiss,
             // direct = Worker murni (Cloudflare egress only).
-            builder = req.newBuilder().header("X-Relay-Mode", SwissProfile.relayModeHeader());
+            if (builder == null) builder = req.newBuilder();
+            builder.header("X-Relay-Mode", SwissProfile.relayModeHeader());
         } else if (isRelayed && SwissProfile.isProtonRelayEnabled()) {
-            builder = req.newBuilder().header("X-Relay-Mode", "proton");
+            if (builder == null) builder = req.newBuilder();
+            builder.header("X-Relay-Mode", "proton");
         }
 
         String appTz = req.header("x-app-timezone");

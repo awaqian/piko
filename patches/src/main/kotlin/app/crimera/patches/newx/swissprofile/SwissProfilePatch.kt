@@ -264,7 +264,7 @@ val swissProfilePatch = patch(
     name = "Swiss profile",
     description = "Makes X see a Swiss device: SIM and network country ch, operator 22801 Swisscom, " +
         "a +41 phone number, de-CH locale, Europe/Zurich timezone, Zurich GPS coordinates, and " +
-        "and Advanced Piko settings to relay every X host, login onboarding included, " +
+        "and Advanced Piko settings to relay every X host after login (relay stays off during login), " +
         "through the Worker relay (Worker murni by default, no Proton) so the phone IP never reaches X on OkHttp paths.",
     default = false,
 ) {

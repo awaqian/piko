@@ -134,11 +134,20 @@ public final class NewXTimelineFilter {
         // Batch E: dedupe / advanced filter / stats counting, plus the
         // existing regex filter which previously had no timeline caller.
         // Pass-scoped state lives in MegaExtra; see checkPost.
-        boolean megaPass = MegaExtra.beginTimelinePass();
+        // Fail open: any failure in the mega pass or the filter setup
+        // returns the timeline unfiltered instead of crashing X.
+        boolean megaPass = false;
         try {
+            megaPass = MegaExtra.beginTimelinePass();
             return filterTimelineItemsInPass(timelineItems);
+        } catch (Throwable ignored) {
+            return timelineItems;
         } finally {
-            if (megaPass) MegaExtra.endTimelinePass();
+            if (megaPass) {
+                try {
+                    MegaExtra.endTimelinePass();
+                } catch (Throwable ignored) { }
+            }
         }
     }
 
@@ -146,7 +155,11 @@ public final class NewXTimelineFilter {
 
         // Batch D (orders 840-842): local cache / webhook / auto-archive
         // capture rides this pass; no-op unless a Batch D toggle is on.
-        MegaBatchD.onTimelineItems(timelineItems);
+        // onTimelineItems already catches internally; this is
+        // defense-in-depth so capture can never break filtering.
+        try {
+            MegaBatchD.onTimelineItems(timelineItems);
+        } catch (Throwable ignored) { }
 
         boolean filterPromotedItems = readBooleanSetting(
                 "newx.content.filter_promoted_posts",

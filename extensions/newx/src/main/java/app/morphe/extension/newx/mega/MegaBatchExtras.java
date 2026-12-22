@@ -588,18 +588,35 @@ public final class MegaBatchExtras {
             unlocked = true;
             return;
         }
-        lockDialogShowing = true;
-        AlertDialog dialog = new AlertDialog.Builder(activity)
-                .setTitle("X is locked")
-                .setMessage("Unlock with biometrics or your device credential.")
-                .setCancelable(false)
-                .setPositiveButton("Unlock", null)
-                .create();
-        dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                .setOnClickListener(view -> promptBiometric(activity, dialog)));
-        dialog.setOnDismissListener(d -> lockDialogShowing = false);
-        dialog.show();
-        promptBiometric(activity, dialog);
+        // The activity can finish/detach between maybeLock's check and
+        // show() (and AppLockNowAction never checked at all), which
+        // makes show() throw BadTokenException on resume. A gate that
+        // cannot be shown must not crash the app or wedge
+        // lockDialogShowing=true forever: reset the flag and leave
+        // unlocked=false so the next resume retries the gate.
+        if (activity.isFinishing() || activity.isDestroyed()) return;
+        try {
+            lockDialogShowing = true;
+            AlertDialog dialog = new AlertDialog.Builder(activity)
+                    .setTitle("X is locked")
+                    .setMessage("Unlock with biometrics or your device credential.")
+                    .setCancelable(false)
+                    .setPositiveButton("Unlock", null)
+                    .create();
+            dialog.setOnShowListener(d -> {
+                android.widget.Button unlock =
+                        dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+                if (unlock != null) {
+                    unlock.setOnClickListener(
+                            view -> promptBiometric(activity, dialog));
+                }
+            });
+            dialog.setOnDismissListener(d -> lockDialogShowing = false);
+            dialog.show();
+            promptBiometric(activity, dialog);
+        } catch (Throwable ignored) {
+            lockDialogShowing = false;
+        }
     }
 
     private static void promptBiometric(Activity activity, AlertDialog dialog) {

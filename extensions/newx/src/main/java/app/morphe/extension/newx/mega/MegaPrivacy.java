@@ -656,6 +656,23 @@ public final class MegaPrivacy {
         outgoingHeaders.put("Accept-Language", SWISS_ACCEPT_LANGUAGE);
         outgoingHeaders.remove("X-Twitter-Client-Device-Ad-Id");
 
+        // Login exception: WebView login/auth/onboarding URLs load direct,
+        // never through the relay (in-page navigation after load is not
+        // covered by this hook). Relay headers are stripped.
+        boolean loginUrl = false;
+        try {
+            loginUrl = app.morphe.extension.newx.swissprofile
+                    .SwissRelayAllHostsInterceptor.isLoginUrl(
+                            host, Uri.parse(url).getEncodedPath());
+        } catch (Throwable ignored) { }
+        if (loginUrl && isXHost(host) && !isRelayHost(host)) {
+            outgoingHeaders.remove("X-Relay-Target-Host");
+            outgoingHeaders.remove("X-Relay-Mode");
+            recordLeak("webview-login-direct-x-host", host);
+            loadPlain(webView, url, outgoingHeaders);
+            return;
+        }
+
         if (isXHost(host) && !isRelayHost(host)) {
             String relayUrl = relayWebUrl(url, host);
             if (relayUrl != null) {
