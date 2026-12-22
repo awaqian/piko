@@ -28,74 +28,15 @@ jobs:
 
       - name: Fetch X 12.53.0-prod.01 arm64 XAPK
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           mkdir -p /tmp/xin && cd /tmp/xin
-          python3 - <<'PY'
-          import re, subprocess, sys, zipfile
-          UA = "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36"
-          def curl(url, out=None, referer=None):
-              cmd = ['curl','-sL','--retry','3','-A',UA,'-c','cookies.txt','-b','cookies.txt']
-              if referer: cmd += ['-e', referer]
-              if out: cmd += ['-o', out]
-              cmd.append(url)
-              r = subprocess.run(cmd, capture_output=True, text=out is None)
-              return r.stdout if out is None else r.returncode
-          def is_zip(path):
-              try:
-                  z = zipfile.ZipFile(path); names = z.namelist(); z.close(); return names
-              except Exception:
-                  return None
-          # APKPure latest XAPK (verified 12.53.0-prod.01, 226738408 bytes)
-          curl("https://d.apkpure.com/b/XAPK/com.twitter.android?version=latest", "x.xapk")
-          names = is_zip("x.xapk")
-          if names and any("arm64" in n for n in names):
-              print("APKPure XAPK ok:", names[:20]); sys.exit(0)
-          print("APKPure invalid, trying APKMirror variants")
-          rel = curl("https://www.apkmirror.com/apk/x-corp/twitter/x-12-53-0-prod-01-release/") or ""
-          links = []
-          for link in re.findall(r'href="([^"]*android-apk-download/)"', rel):
-              if link not in links: links.append(link)
-          print("variants:", links)
-          for link in links:
-              url = link if link.startswith("http") else "https://www.apkmirror.com" + link
-              vpage = curl(url) or ""
-              # arch info near download button
-              txt = re.sub(r'<[^>]+>', ' ', vpage)
-              arch = re.findall(r'(arm64-v8a|armeabi-v7a|x86_64|x86)', txt)
-              print(link, "arch mentions:", sorted(set(arch)))
-              keys = re.findall(r'href="([^"]*download/\?key=[^"]*)"', vpage)
-              for key in keys:
-                  dl = key.replace("&amp;", "&")
-                  if dl.startswith("/"): dl = "https://www.apkmirror.com" + dl
-                  print("trying", dl)
-                  curl(dl, "cand.bin", referer=url)
-                  names = is_zip("cand.bin")
-                  if names:
-                      print("bundle entries:", names[:20])
-                      if any("arm64" in n for n in names):
-                          subprocess.run(["mv", "cand.bin", "x.xapk"], check=True)
-                          print("APKMirror bundle ok"); sys.exit(0)
-                      print("no arm64 split, next variant")
-                      break
-                  # interstitial HTML: look for direct file link inside
-                  html = open("cand.bin", errors="ignore").read()
-                  direct = re.findall(r'href="([^"]*(?:downloadr|\.apkm|\.xapk)[^"]*)"', html)
-                  print("interstitial direct links:", direct[:5])
-                  for d in direct:
-                      d = d.replace("&amp;", "&")
-                      if d.startswith("/"): d = "https://www.apkmirror.com" + d
-                      curl(d, "cand2.bin", referer=dl)
-                      names = is_zip("cand2.bin")
-                      if names and any("arm64" in n for n in names):
-                          subprocess.run(["mv", "cand2.bin", "x.xapk"], check=True)
-                          print("APKMirror bundle ok via interstitial"); sys.exit(0)
-          sys.exit("could not download X 12.53 bundle from APKFab/APKMirror")
-          PY
+          # Pinned input from the private release asset (APKPure "latest"
+          # moved past 12.53.0 and broke the fetch step 2026-12-22).
+          gh release download input-x-12.53.0 -R "$GITHUB_REPOSITORY" -p 'x-12.53.0-prod.01-arm64-v8a.xapk' --clobber
+          mv x-12.53.0-prod.01-arm64-v8a.xapk x.xapk
           ls -la x.xapk
-          file x.xapk
-          sha1sum x.xapk
           sha256sum x.xapk
           python3 -c "import zipfile; z=zipfile.ZipFile('x.xapk'); [print(n, z.getinfo(n).file_size) for n in z.namelist()]"
 
